@@ -434,7 +434,7 @@ The current measurement contract and its limits are in [Audio, loudness, and lig
 
 ## Reproduce
 
-Use the pinned tools in the README. The ISO validator requires Python 3.13 or newer and uv (tested with 0.10.5). On macOS, load the ESP toolchain environment and provide SDL2's library path for the terminal examples. Browser validation installs and runs both Chromium and WebKit.
+Use the pinned tools in the README, including Nextest for native Rust tests. The ISO validator requires Python 3.13 or newer and uv (tested with 0.10.5). On macOS, load the ESP toolchain environment and provide SDL2's library path for the terminal examples. Browser validation installs and runs both Chromium and WebKit.
 
 ```sh
 python3 validation/validate.py all
@@ -451,6 +451,7 @@ For Codex on macOS, run `python3 validation/validate.py browser` with approved h
 Run these commands from the repository root with `.tools/bin` on `PATH`:
 
 ```sh
+python3 validation/install_tools.py nextest
 export PATH="$PWD/.tools/bin:$PATH"
 python3 validation/validate.py leptos
 python3 validation/validate.py browser
