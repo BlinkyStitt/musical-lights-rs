@@ -345,7 +345,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dd93fd2c1b27acd030440c9dbd9d14c1122aad622374fe05a670b67a4bc034be"
 dependencies = [
  "defmt 1.1.1",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "thiserror 2.0.21",
 ]
 
@@ -823,9 +823,9 @@ dependencies = [
 
 [[package]]
 name = "heapless"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25ba4bd83f9415b58b4ed8dc5714c76e626a105be4646c02630ad730ad3b5aa4"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
 dependencies = [
  "defmt 1.1.1",
  "hash32 0.3.1",
@@ -1136,7 +1136,7 @@ dependencies = [
  "crc",
  "defmt 1.1.1",
  "enterpolation",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "hmac",
  "i24",
  "itertools",
@@ -1254,7 +1254,7 @@ dependencies = [
  "arrayvec",
  "cfg-if",
  "chrono",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "nom",
  "num-traits",
 ]
