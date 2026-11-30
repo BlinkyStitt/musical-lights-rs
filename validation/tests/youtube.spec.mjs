@@ -562,17 +562,8 @@ for (const path of ['/', '/advanced/']) for (const reducedMotion of ['reduce', '
   });
 }
 
-const portraitKeyboard = { width: 390, height: 844, keyboard: 440 };
-const landscapeKeyboard = { width: 568, height: 320, keyboard: 180 };
-// Exercise every pair of route, motion, keyboard resize mode and viewport.
-// Every retained case still checks all four turns and live audio and video.
-for (const { path, reducedMotion, resizeLayout, viewport } of [
-  { path: '/', reducedMotion: 'reduce', resizeLayout: false, viewport: portraitKeyboard },
-  { path: '/', reducedMotion: 'no-preference', resizeLayout: true, viewport: landscapeKeyboard },
-  { path: '/advanced/', reducedMotion: 'reduce', resizeLayout: false, viewport: landscapeKeyboard },
-  { path: '/advanced/', reducedMotion: 'reduce', resizeLayout: true, viewport: portraitKeyboard },
-  { path: '/advanced/', reducedMotion: 'no-preference', resizeLayout: false, viewport: portraitKeyboard },
-]) {
+for (const path of ['/', '/advanced/']) for (const reducedMotion of ['reduce', 'no-preference']) for (const resizeLayout of [false, true])
+for (const viewport of [{ width: 390, height: 844, keyboard: 440 }, { width: 568, height: 320, keyboard: 180 }]) {
   test(`manual rotation preserves playback on ${path} with a ${resizeLayout ? 'layout' : 'visual'} keyboard viewport (${viewport.width}px, ${reducedMotion})`, async ({ page }, info) => {
     test.setTimeout(60000);
     await page.emulateMedia({ reducedMotion });
@@ -748,14 +739,7 @@ for (const { path, reducedMotion, resizeLayout, viewport } of [
   });
 }
 
-// Exercise all route/motion/resize-mode pairs. Each case runs both actions
-// at four angles with the short landscape keyboard viewport.
-for (const { path, reducedMotion, resizeLayout } of [
-  { path: '/', reducedMotion: 'reduce', resizeLayout: false },
-  { path: '/', reducedMotion: 'no-preference', resizeLayout: true },
-  { path: '/advanced/', reducedMotion: 'reduce', resizeLayout: true },
-  { path: '/advanced/', reducedMotion: 'no-preference', resizeLayout: false },
-]) {
+for (const path of ['/', '/advanced/']) for (const reducedMotion of ['reduce', 'no-preference']) for (const resizeLayout of [false, true]) {
   test(`rotated Load and Remove dismiss the ${resizeLayout ? 'layout' : 'visual'} keyboard on ${path} (${reducedMotion})`, async ({ page }) => {
     test.setTimeout(90000);
     await page.emulateMedia({ reducedMotion });
