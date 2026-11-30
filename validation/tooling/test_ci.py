@@ -58,6 +58,8 @@ class ArtifactTests(unittest.TestCase):
                     "specs": [
                         {
                             "id": name,
+                            "file": "scene.spec.mjs",
+                            "title": name,
                             "tests": [
                                 {
                                     "projectName": "chromium",
@@ -175,6 +177,25 @@ class ArtifactTests(unittest.TestCase):
             b.write_text(json.dumps(document))
             with self.assertRaises(ValueError):
                 ci.coverage(self.inventory, [a, b])
+
+    def test_coverage_uses_project_and_test_path_when_a_merged_spec_id_changes(self):
+        a, b = self.root / "chromium.json", self.root / "webkit.json"
+        chromium, webkit = self.report("one"), self.report("one")
+        chromium_spec = chromium["suites"][0]["specs"][0]
+        webkit_spec = webkit["suites"][0]["specs"][0]
+        webkit_spec["id"] = "webkit-specific-id"
+        webkit_spec["tests"][0]["projectName"] = "webkit-spectrum"
+        a.write_text(json.dumps(chromium))
+        b.write_text(json.dumps(webkit))
+
+        chromium_spec["tests"].extend(webkit_spec["tests"])
+        self.inventory.write_text(json.dumps(chromium))
+        ci.coverage(self.inventory, [a, b])
+
+        webkit_spec["title"] = "a different test"
+        b.write_text(json.dumps(webkit))
+        with self.assertRaisesRegex(ValueError, "omitted or duplicated"):
+            ci.coverage(self.inventory, [a, b])
 
     def test_reuse_requires_trusted_successful_complete_validation(self):
         repo = "owner/lights"
@@ -366,6 +387,28 @@ class WebsiteValidationBarrierTests(unittest.TestCase):
         self.assertLess(
             barrier.index("validation-barrier"),
             barrier.index("Verify producer and byte digests"),
+        )
+
+        software = job("browser")
+        hardware = job("gpu")
+        self.assertIn("if: matrix.name == 'software-2'", software)
+        self.assertIn(
+            "tilt-lighting-timing.mjs .ci/tilt-lighting/software.json", software
+        )
+        self.assertIn(
+            "tilt-lighting-timing.mjs .ci/tilt-lighting/hardware.json --hardware",
+            hardware,
+        )
+        self.assertIn("name: tilt-lighting-software-samples", software)
+        self.assertIn("name: tilt-lighting-hardware-samples", hardware)
+        self.assertIn("pattern: tilt-lighting-*-samples", barrier)
+        self.assertIn(
+            "tilt-lighting-comparison.mjs software.json hardware.json comparison.md",
+            barrier,
+        )
+        self.assertLess(
+            barrier.index("Require the tilt lighting comparison"),
+            barrier.index("Retain exact fully validated bundle"),
         )
 
 

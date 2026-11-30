@@ -265,6 +265,24 @@ jobs:
           retention-days: ${{ job.status == 'failure' && 7 || 2 }}
           overwrite: true
           if-no-files-found: error
+      - name: Time tilt lighting on the software runner
+        id: tilt-software
+        if: matrix.name == 'software-2'
+        env:
+          DEBUG: pw:browser
+        run: |
+          set -o pipefail
+          mkdir -p .ci/tilt-lighting
+          node validation/tilt-lighting-timing.mjs .ci/tilt-lighting/software.json 2>&1 | tee .ci/tilt-lighting/software.commands.log
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ always() && (steps.tilt-software.outcome == 'success' || steps.tilt-software.outcome == 'failure') }}
+        with:
+          name: tilt-lighting-software-samples
+          path: .ci/tilt-lighting/
+          include-hidden-files: true
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
   gpu-browsers:
     name: Package GPU browser binaries
     needs: plan
@@ -387,27 +405,21 @@ jobs:
           retention-days: 7
           overwrite: true
           if-no-files-found: error
-      # Compare both renderers on the same downloaded site.
-      - name: Compare tilt lighting on software and hardware
+      - name: Time tilt lighting on the hardware runner
+        id: tilt-hardware
         if: ${{ !cancelled() && steps.gpu-site.outcome == 'success' }}
         env:
           DEBUG: pw:browser
         run: |
           set -o pipefail
           mkdir -p .ci/tilt-lighting
-          just validate-tilt 2>&1 | tee .ci/tilt-lighting/commands.log
-      - name: Publish tilt timing summary
-        if: always()
-        run: |
-          if test -f .ci/tilt-lighting/comparison.md; then
-            cat .ci/tilt-lighting/comparison.md >> "$GITHUB_STEP_SUMMARY"
-          fi
+          node validation/tilt-lighting-timing.mjs .ci/tilt-lighting/hardware.json --hardware 2>&1 | tee .ci/tilt-lighting/hardware.commands.log
       - uses: actions/upload-artifact@v7.0.2
-        if: always()
+        if: ${{ always() && (steps.tilt-hardware.outcome == 'success' || steps.tilt-hardware.outcome == 'failure') }}
         env:
           NODE_OPTIONS: --require "${{ github.workspace }}/validation/runner-network.cjs"
         with:
-          name: tilt-lighting-comparison
+          name: tilt-lighting-hardware-samples
           path: .ci/tilt-lighting/
           include-hidden-files: true
           retention-days: 7
@@ -454,6 +466,33 @@ jobs:
       - name: Require complete browser coverage
         if: needs.plan.outputs.reuse != 'true'
         run: python3 validation/ci.py coverage .ci/site/inventory.json .ci/reports
+      - uses: actions/setup-node@v7.1.0
+        if: needs.plan.outputs.reuse != 'true'
+        with:
+          node-version: '26.12.1'
+      - name: Restore both tilt lighting samples
+        if: needs.plan.outputs.reuse != 'true'
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: tilt-lighting-*-samples
+          path: .ci/tilt-lighting
+          merge-multiple: true
+      - name: Require the tilt lighting comparison
+        id: tilt-compare
+        if: needs.plan.outputs.reuse != 'true'
+        run: |
+          cd .ci/tilt-lighting
+          trap 'cat comparison.md >> "$GITHUB_STEP_SUMMARY"' EXIT
+          node ../../validation/tilt-lighting-comparison.mjs software.json hardware.json comparison.md
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ always() && (steps.tilt-compare.outcome == 'success' || steps.tilt-compare.outcome == 'failure') }}
+        with:
+          name: tilt-lighting-comparison
+          path: .ci/tilt-lighting/
+          include-hidden-files: true
+          retention-days: 7
+          overwrite: true
+          if-no-files-found: error
       - name: Retain exact fully validated bundle
         if: needs.plan.outputs.reuse != 'true'
         uses: actions/upload-artifact@v7.0.2
