@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { meterPoint } from '../meter-input.mjs';
+import { meterPoint, watchReadoutExpiry } from '../meter-input.mjs';
 
 test.use({ hasTouch: true });
 
@@ -204,9 +204,12 @@ test('mouse and touch readouts do not replace keyboard selection and touch clean
   await expect(page.locator('.meter[tabindex="0"]')).toBeFocused();
   await expect(page.getByRole('tooltip')).toHaveText(selection);
 
+  const readExpiry = await watchReadoutExpiry(page);
   await page.touchscreen.tap(touch.x, touch.y);
+  expect(await readExpiry()).toEqual(['pending']);
   await page.getByRole('link', { name: 'About', exact: true }).click();
-  await page.waitForTimeout(3100);
+  await expect(page.getByRole('heading', { name: 'About Musical Lights', exact: true })).toBeVisible();
+  await expect.poll(readExpiry).toEqual(['cancelled']);
   await expect(page.getByRole('meter')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

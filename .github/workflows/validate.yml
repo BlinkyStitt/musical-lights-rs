@@ -86,6 +86,7 @@ jobs:
       - run: python3 validation/install_tools.py rust
       - name: Install Rust
         run: rustup toolchain install nightly-2026-09-10 --profile minimal --component rust-src,rustfmt,clippy
+      - run: python3 validation/install_tools.py nextest
       - run: python3 validation/validate.py core physics-native benchmarks
   web:
     name: Build website
@@ -152,6 +153,8 @@ jobs:
           path: .tools
           key: site-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('validation/install_tools.py') }}
       - run: python3 validation/install_tools.py site
+        if: needs.plan.outputs.reuse != 'true' && steps.web-tools.outputs.cache-hit != 'true'
+      - run: python3 validation/install_tools.py nextest
         if: needs.plan.outputs.reuse != 'true' && steps.web-tools.outputs.cache-hit != 'true'
       - name: Validate and build compiled packages once
         if: needs.plan.outputs.reuse != 'true'
