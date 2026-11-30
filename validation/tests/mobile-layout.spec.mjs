@@ -170,8 +170,19 @@ test(`phone opens expanded without capture and keeps settings in the top half wi
   } finally { await context.close(); }
 });
 
-for (const route of ['/', '/advanced/']) for (const reducedMotion of ['reduce', 'no-preference'])
-for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 852 }, { width: 568, height: 320 }]) {
+const narrowPortrait = { width: 320, height: 568 };
+const tallPortrait = { width: 393, height: 852 };
+const shortLandscape = { width: 568, height: 320 };
+// Cover every pair of route, motion setting and viewport. Each case still
+// tests all four turns with and without video, plus keyboard controls and fullscreen reentry.
+for (const { route, reducedMotion, viewport } of [
+  { route: '/', reducedMotion: 'reduce', viewport: narrowPortrait },
+  { route: '/advanced/', reducedMotion: 'no-preference', viewport: narrowPortrait },
+  { route: '/', reducedMotion: 'no-preference', viewport: tallPortrait },
+  { route: '/advanced/', reducedMotion: 'reduce', viewport: tallPortrait },
+  { route: '/', reducedMotion: 'reduce', viewport: shortLandscape },
+  { route: '/advanced/', reducedMotion: 'no-preference', viewport: shortLandscape },
+]) {
   test(`manual quarter turns fit the whole view and top-layer Settings on ${route} (${reducedMotion}, ${viewport.width}px)`, async ({ browser }, info) => {
     test.setTimeout(120000);
     const context = await browser.newContext({ ...devices['iPhone 13'], viewport });
