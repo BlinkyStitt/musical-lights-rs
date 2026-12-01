@@ -74,6 +74,7 @@ jobs:
           python3 validation/install_tools.py rust
           export PATH="$CARGO_HOME/bin:$PATH"
           rustup toolchain install nightly-2026-09-10 --profile minimal --component rust-src,rustfmt,clippy
+          python3 validation/install_tools.py nextest
           python3 validation/validate.py terminal
   demos:
     needs: changes
