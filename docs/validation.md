@@ -255,13 +255,13 @@ They do not remove default-branch caches.
 
 Temporary build and Pages artifacts last one day. Fully validated bundles last
 seven days, successful browser reports two days, and failed reports seven days.
-Standard GitHub-hosted runners remain free for this public repository.
-The workflow keeps the existing runner sizes and cache quota.
-Website browser groups use the official Playwright 1.64.1 Noble image, pinned
+Website browser groups use the official Playwright 1.65.1 Noble image, pinned
 by manifest digest in the workflow, with the matching locked SDK. Its bundled
 browsers and system libraries avoid per-run OS dependency installation. Keep the
 SDK and image versions synchronized when updating them. The groups retain every
-scheduled test and the final complete-coverage barrier.
+scheduled test and the final complete-coverage barrier. The GPU runners read
+the matching browser binaries from a verified archive. The stability workflow
+uses the image pinned by the source of the validated site.
 
 On macOS, the native crash guard reads each new browser IPS report. Actual crashes
 and unreadable reports fail validation. Apple marks nonfatal diagnostic snapshots
@@ -292,14 +292,15 @@ recipe. Timing artifacts and provenance are written to `.ci/tilt-lighting/`.
 It needs no published branch. A CPU-only host cannot complete this acceptance
 recipe; `just validate` remains the CPU/build/harness entry point.
 
-The GPU CI job also runs `just validate-tilt`. In each order, shipped tilt
-shading must reach at least 59 submitted FPS and a p95 frame interval of at most
-18.5 ms on hardware. A shading
-throughput loss over 10% relative to the same-run fixed-light baseline fails
-when it occurs in both orders on either renderer. The candidate shadows are
-measured but do not gate the shipped shading. The report remains available when
-the performance gate fails. These checks measure the specified 844 × 390 host
-workload, not a physical phone.
+CI samples tilt lighting in the software-2 browser shard and the GPU browser
+job. The validation barrier requires both samples from the same compiled site
+and Chromium version. In each order, shipped tilt shading must meet the
+hardware frame budget in `musical-leptos/src/physics/performance.js`.
+A shading throughput loss over 10% relative to the fixed-light baseline on
+the same runner fails when it occurs in both orders on either renderer.
+The candidate shadows are measured for reference. The report remains
+available when the performance gate fails. These checks use a host browser
+at an 844 × 390 viewport. Physical-phone acceptance requires device tests.
 
 The hardware limits use the existing smooth-motion target. Software rendering
 has no absolute FPS floor: the same artifact measured about 25 FPS on `nuc3`
