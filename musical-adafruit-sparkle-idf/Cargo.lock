@@ -381,7 +381,7 @@ version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dd93fd2c1b27acd030440c9dbd9d14c1122aad622374fe05a670b67a4bc034be"
 dependencies = [
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "thiserror 2.0.21",
 ]
 
@@ -728,7 +728,7 @@ dependencies = [
  "embedded-io 0.7.1",
  "embedded-io-async 0.7.0",
  "enumset",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "num_enum",
  "serde",
  "strum 0.27.2",
@@ -833,7 +833,7 @@ dependencies = [
  "embuild",
  "enumset",
  "esp-idf-sys",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "log",
  "nb 1.1.0",
 ]
@@ -850,7 +850,7 @@ dependencies = [
  "enumset",
  "esp-idf-hal",
  "futures-io",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "log",
  "num_enum",
  "uncased",
@@ -1122,9 +1122,9 @@ dependencies = [
 
 [[package]]
 name = "heapless"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25ba4bd83f9415b58b4ed8dc5714c76e626a105be4646c02630ad730ad3b5aa4"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
 dependencies = [
  "hash32 0.3.1",
  "portable-atomic",
@@ -1392,7 +1392,7 @@ dependencies = [
  "esp-idf-svc",
  "eyre",
  "flume",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "infrared",
  "log",
  "musical-lights-core",
@@ -1415,7 +1415,7 @@ dependencies = [
  "crc",
  "defmt",
  "enterpolation",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "hmac",
  "i24",
  "itertools 0.15.0",
@@ -1514,7 +1514,7 @@ dependencies = [
  "arrayvec",
  "cfg-if",
  "chrono",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "nom 8.0.0",
  "num-traits",
 ]
@@ -1999,9 +1999,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
 dependencies = [
  "cfg-if",
  "cpufeatures",
