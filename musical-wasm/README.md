@@ -1,6 +1,7 @@
 # Standalone WASM audio worklet
 
-Use `nightly-2026-09-10` and `wasm-bindgen-cli 0.2.128`.
+Use the repository's [pinned Rust toolchain](../rust-toolchain.toml) and
+`wasm-bindgen-cli 0.2.128`.
 From the repository root, run `python3 validation/install_tools.py web`, then add
 `.tools/bin` to `PATH`.
 
