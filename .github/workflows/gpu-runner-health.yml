@@ -5,16 +5,17 @@ permissions:
   contents: read
 jobs:
   webgl:
-    name: Hardware WebGL (${{ matrix.vendor }})
+    name: ${{ matrix.job }}
     if: github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
+      # These job names match the protected host assignment policy.
       matrix:
         include:
-          - vendor: Intel
+          - job: WebGL (gpu-nuc3)
             runner: ski-gpu-blink-intel-small
             renderer: Intel
-          - vendor: NVIDIA
+          - job: WebGL (gpu-t4)
             runner: ski-gpu-blink-nvidia-small
             renderer: Tesla T4
     runs-on: ${{ matrix.runner }}
