@@ -199,7 +199,7 @@ version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dd93fd2c1b27acd030440c9dbd9d14c1122aad622374fe05a670b67a4bc034be"
 dependencies = [
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "thiserror",
 ]
 
@@ -422,9 +422,9 @@ dependencies = [
 
 [[package]]
 name = "heapless"
-version = "0.9.3"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "25ba4bd83f9415b58b4ed8dc5714c76e626a105be4646c02630ad730ad3b5aa4"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
 dependencies = [
  "hash32 0.3.1",
  "serde_core",
@@ -543,7 +543,7 @@ dependencies = [
  "cobs 0.5.1",
  "crc",
  "enterpolation",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "hmac",
  "i24",
  "itertools",
@@ -609,7 +609,7 @@ dependencies = [
  "arrayvec",
  "cfg-if",
  "chrono",
- "heapless 0.9.3",
+ "heapless 0.9.4",
  "nom",
  "num-traits",
 ]
@@ -998,9 +998,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
 dependencies = [
  "cfg-if",
  "cpufeatures",

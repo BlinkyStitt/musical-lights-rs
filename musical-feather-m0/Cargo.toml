@@ -15,7 +15,7 @@ resolver = "2"
 chip = "ATSAMD21G18A"
 
 [dependencies]
-heapless = { version = "=0.9.3", features = ["portable-atomic-critical-section"] }
+heapless = { version = "=0.9.4", features = ["portable-atomic-critical-section"] }
 cortex-m = { version = "=0.7.9", features = ["critical-section-single-core"] }
 cortex-m-rt = "=0.7.6"
 feather_m0 = "=0.20.4"

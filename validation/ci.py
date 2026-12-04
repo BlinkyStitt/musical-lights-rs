@@ -165,31 +165,27 @@ def test_specs(report):
 
 
 def test_cases(report):
-    return [
-        (spec["id"], test["projectName"], test)
-        for spec, _ in test_specs(report)
-        for test in spec["tests"]
-    ]
+    for spec, titles in test_specs(report):
+        for test in spec["tests"]:
+            # The JSON reporter uses the first included project's test ID
+            # for a merged spec. That ID can change across browser shards.
+            yield (test["projectName"], spec["file"], *titles, spec["title"]), test
 
 
 def browser_cases(report):
     """Read every planned case from the compiled site's inventory."""
     seen = set()
-    for spec, titles in test_specs(report):
-        for test in spec["tests"]:
-            project = test["projectName"]
-            if project not in BROWSER_PROJECTS:
-                raise ValueError(
-                    f"Browser inventory has an unmapped project: {project}"
-                )
-            identity = (spec["id"], project)
-            if identity in seen:
-                raise ValueError("Browser inventory contains a duplicate test")
-            seen.add(identity)
-            parts = (f"[{project}]", spec["file"], *titles, spec["title"])
-            if any("\n" in part or "\r" in part or "›" in part for part in parts):
-                raise ValueError("Browser test cannot be represented in a test list")
-            yield project, spec["file"], " › ".join(parts)
+    for identity, _ in test_cases(report):
+        project, filename, *titles = identity
+        if project not in BROWSER_PROJECTS:
+            raise ValueError(f"Browser inventory has an unmapped project: {project}")
+        if identity in seen:
+            raise ValueError("Browser inventory contains a duplicate test")
+        seen.add(identity)
+        parts = (f"[{project}]", filename, *titles)
+        if any("\n" in part or "\r" in part or "›" in part for part in parts):
+            raise ValueError("Browser test cannot be represented in a test list")
+        yield project, filename, " › ".join(parts)
 
 
 def browser_groups(report, case_ms=None):
@@ -229,13 +225,15 @@ def browser_list(report, name):
 
 
 def coverage(inventory, reports):
-    expected = [case[:2] for case in test_cases(json.loads(inventory.read_text()))]
+    expected = [
+        identity for identity, _ in test_cases(json.loads(inventory.read_text()))
+    ]
     actual = []
     for report in reports:
         document = json.loads(report.read_text())
         if document.get("errors") or document["stats"]["unexpected"]:
             raise ValueError("Browser report contains a failure")
-        for test_id, project, test in test_cases(document):
+        for identity, test in test_cases(document):
             results = test.get("results", [])
             if len(results) != 1 or test.get("status") not in ("expected", "skipped"):
                 raise ValueError("Browser test did not complete exactly once")
@@ -243,7 +241,7 @@ def coverage(inventory, reports):
                 raise ValueError(
                     "Browser test result does not match its expected status"
                 )
-            actual.append((test_id, project))
+            actual.append(identity)
     if not expected or len(expected) != len(set(expected)):
         raise ValueError("Expected test inventory is empty or contains duplicates")
     if len(actual) != len(set(actual)) or set(actual) != set(expected):
