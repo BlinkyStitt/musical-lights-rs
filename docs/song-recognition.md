@@ -77,8 +77,10 @@ CI validates and packages without credentials; it does not automatically deploy.
 ## Validation
 
 ```sh
+python3 validation/install_tools.py nextest
+export PATH="$PWD/.tools/bin:$PATH"
 cargo fmt --manifest-path musical-recognition-worker/Cargo.toml --check
-cargo test --locked --manifest-path musical-recognition-worker/Cargo.toml
+cargo nextest run --locked --manifest-path musical-recognition-worker/Cargo.toml
 cargo clippy --locked --manifest-path musical-recognition-worker/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 npm --prefix musical-recognition-worker run deploy -- --dry-run
 npm --prefix musical-recognition-worker test

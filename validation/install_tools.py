@@ -16,6 +16,12 @@ from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+NEXTEST_VERSION = "0.9.152"
+NEXTEST_SHA256 = {
+    "aarch64-unknown-linux-gnu": "ca1f81a5b86533eb45ab97e0064aa88e925e53aab9a698ca6331a7cad1f85f07",
+    "x86_64-unknown-linux-gnu": "d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a",
+    "universal-apple-darwin": "2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76",
+}
 GH_VERSION = "2.105.0"
 GH_LINUX_SHA256 = {
     "amd64": "79e7ab5db738c48777b696e374f8b428f0647debfb424f44d2f426370407fe2f",
@@ -74,7 +80,9 @@ def install_archive(url, binaries, bindir, *, sha256=None):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("group", choices=["web", "site", "demos", "esp", "ci", "rust"])
+    parser.add_argument(
+        "group", choices=["web", "site", "demos", "esp", "ci", "rust", "nextest"]
+    )
     args = parser.parse_args()
     machine = {"arm64": "aarch64", "aarch64": "aarch64", "x86_64": "x86_64"}[
         platform.machine()
@@ -146,6 +154,17 @@ def main():
                 bindir,
                 sha256=GH_LINUX_SHA256[archive_machine],
             )
+    elif args.group == "nextest":
+        release = f"cargo-nextest-{NEXTEST_VERSION}"
+        archive_target = (
+            "universal-apple-darwin" if system == "apple-darwin" else target
+        )
+        install_archive(
+            f"https://github.com/nextest-rs/nextest/releases/download/{release}/{release}-{archive_target}.tar.gz",
+            ["cargo-nextest"],
+            bindir,
+            sha256=NEXTEST_SHA256[archive_target],
+        )
     elif args.group == "esp":
         download(
             f"https://github.com/esp-rs/espup/releases/download/v0.17.1/espup-{target}",

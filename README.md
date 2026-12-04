@@ -59,13 +59,15 @@ and [Xtensa releases](https://github.com/esp-rs/rust-build/releases).
 
 ## Run or build
 
-Run these commands from the named package directory.
+Run these commands from the named package directory. For Rust tests, run
+`python3 validation/install_tools.py nextest` from the repository root and add
+that root's `.tools/bin` to `PATH`.
 
 | Package | Command |
 | --- | --- |
-| musical-lights-core | `cargo test --locked --features log` |
+| musical-lights-core | `cargo nextest run --locked --features log` |
 | musical-lights-worklet | `python3 build.py` |
-| musical-lights-physics | `cargo test --locked` / `python3 build.py` |
+| musical-lights-physics | `cargo nextest run --locked` / `python3 build.py` |
 | musical-terminal | `cargo run --release --locked` |
 | musical-leptos | `trunk serve` |
 | musical-dioxus | `dx serve --web` |
