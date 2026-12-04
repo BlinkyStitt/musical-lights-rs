@@ -52,6 +52,7 @@ validate-gpu *args:
 validate-gpu-checks *args:
     cd validation && npx --no-install playwright test --config playwright.gpu.config.mjs "$@"
 
-# Local worktrees need the pinned workflow checker and Python environment tool.
+# Install the pinned tools for local validation.
 _ci-tools:
     test -x .tools/bin/actionlint && test -x .tools/bin/uv || python3 validation/install_tools.py ci
+    test -x .tools/bin/cargo-nextest || python3 validation/install_tools.py nextest

@@ -1,4 +1,9 @@
 version: 2
+multi-ecosystem-groups:
+  weekly-dependencies:
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
 updates:
   - package-ecosystem: cargo
     directories:
@@ -15,16 +20,11 @@ updates:
       - /musical-terminal
       - /musical-wasm
       - /validation/benchmarks
-    schedule:
-      interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 3
-    groups:
-      shared-crates:
-        applies-to: version-updates
-        group-by: dependency-name
-
+    patterns:
+      - '*'
+    multi-ecosystem-group: weekly-dependencies
   - package-ecosystem: rust-toolchain
     directories:
       - /
@@ -32,58 +32,42 @@ updates:
       - /musical-adafruit-sparkle-idf
       - /musical-leptos
       - /musical-wasm
-    schedule:
-      interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 3
-    groups:
-      shared-rust-toolchain:
-        applies-to: version-updates
-        group-by: dependency-name
-
+    patterns:
+      - '*'
+    multi-ecosystem-group: weekly-dependencies
   - package-ecosystem: npm
     directories:
       - /musical-leptos
       - /musical-lights-physics
       - /musical-recognition-worker
       - /validation
-    schedule:
-      interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 3
-    groups:
-      shared-javascript-dependencies:
-        applies-to: version-updates
-        group-by: dependency-name
-
+    patterns:
+      - '*'
+    multi-ecosystem-group: weekly-dependencies
   - package-ecosystem: uv
     directories:
       - /tools/firmware
       - /validation/loudness
-    schedule:
-      interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 3
-    groups:
-      shared-python-dependencies:
-        applies-to: version-updates
-        group-by: dependency-name
-
+    patterns:
+      - '*'
+    multi-ecosystem-group: weekly-dependencies
   - package-ecosystem: docker
     directory: /musical-adafruit-sparkle-embassy/.devcontainer
-    schedule:
-      interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 3
-
+    patterns:
+      - '*'
+    multi-ecosystem-group: weekly-dependencies
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 3
+    patterns:
+      - '*'
+    multi-ecosystem-group: weekly-dependencies
