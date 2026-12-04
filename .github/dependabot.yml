@@ -31,7 +31,6 @@ updates:
       - /musical-adafruit-sparkle-embassy
       - /musical-adafruit-sparkle-idf
       - /musical-leptos
-      - /musical-wasm
     cooldown:
       default-days: 3
     patterns:
