@@ -577,16 +577,32 @@ for (const viewport of [{ width: 390, height: 844, keyboard: 440 }, { width: 568
     // This fixture generates its microphone PCM in the browser. Count the
     // delivered blocks so native capture timestamp jumps cannot masquerade as
     // rotation discontinuities. Audio recovery tests exercise the native clock.
-    await page.route('**/loudness/processor.js', async route => {
-      const response = await route.fetch();
-      const source = await response.text();
-      const capture = 'return this.analyze(samples, currentFrame);';
-      if (!source.includes(capture)) throw new Error('Cannot locate the capture sample clock');
-      await route.fulfill({ response, body: source.replace(capture, `
-        const firstSample = this.rotationFixtureFrame ?? currentFrame;
-        this.rotationFixtureFrame = firstSample + samples.length;
-        return this.analyze(samples, firstSample);
-      `) });
+    // AudioWorklet module requests in Chromium bypass Playwright routing.
+    await page.addInitScript(() => {
+      if (!globalThis.AudioWorklet) return;
+      const load = AudioWorklet.prototype.addModule;
+      window.rotationFixtureLoads = 0;
+      AudioWorklet.prototype.addModule = async function(url, options) {
+        const module = new URL(url, document.baseURI);
+        if (!module.pathname.endsWith('/loudness/processor.js')) return load.call(this, url, options);
+        const response = await fetch(module);
+        if (!response.ok) throw new Error(`Cannot load rotation worklet fixture: ${response.status}`);
+        const source = await response.text();
+        const capture = 'return this.analyze(samples, currentFrame);';
+        if (!source.includes(capture)) throw new Error('Cannot locate the capture sample clock');
+        const fixture = source.replace(capture, `
+          const firstSample = this.rotationFixtureFrame ?? currentFrame;
+          this.rotationFixtureFrame = firstSample + samples.length;
+          return this.analyze(samples, firstSample);
+        `);
+        const modified = URL.createObjectURL(new Blob([fixture], { type: 'text/javascript' }));
+        try {
+          await load.call(this, modified, options);
+          window.rotationFixtureLoads++;
+        } finally {
+          URL.revokeObjectURL(modified);
+        }
+      };
     });
     await setup(page, path, true); await load(page);
     const video = page.frameLocator('.youtube-frame iframe').locator('video');
@@ -628,6 +644,7 @@ for (const viewport of [{ width: 390, height: 844, keyboard: 440 }, { width: 568
     await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Fullscreen', exact: true }));
     await expect(page.locator('.audio-card')).toHaveAttribute('data-audio-state', 'playing');
     await expect.poll(() => page.evaluate(() => rotationAudio.rms ?? -160)).toBeGreaterThan(-45);
+    expect(await page.evaluate(() => rotationFixtureLoads)).toBe(1);
     await page.evaluate(() => {
       videoPlayer.playVideo();
       const card = document.querySelector('.audio-card'), v = document.querySelector('#dancinglights').physics;
