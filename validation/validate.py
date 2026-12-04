@@ -312,7 +312,18 @@ def validate(name):
             run(["trunk", "build", "--locked", "--release"], directory)
         elif name == "dioxus":
             cli_version("dx", "0.8.0-alpha.1")
-            run(["dx", "build", "--web", "--release", "--locked"], directory)
+            # Dioxus alpha.1 retains DWARF that its Binaryen cannot rewrite.
+            run(
+                [
+                    "dx",
+                    "build",
+                    "--web",
+                    "--release",
+                    "--locked",
+                    "--debug-symbols=false",
+                ],
+                directory,
+            )
         else:
             run(["python3", "build.py"], directory)
     else:
