@@ -27,3 +27,24 @@ export async function meterPoints(page) {
   await page.locator('.spectrum-panel').scrollIntoViewIfNeeded();
   return page.getByRole('meter').evaluateAll(hitPoints);
 }
+
+// Observe real timer handles so route cleanup can be checked without sleeping
+// past the deadline. The browser still owns scheduling and runs the callbacks.
+export async function watchReadoutExpiry(page) {
+  const tracked = await page.evaluateHandle(() => {
+    const setTimeout = window.setTimeout.bind(window);
+    const clearTimeout = window.clearTimeout.bind(window);
+    const timers = new Map();
+    window.setTimeout = (callback, delay, ...args) => {
+      const id = setTimeout(callback, delay, ...args);
+      if (delay === 3000) timers.set(id, 'pending');
+      return id;
+    };
+    window.clearTimeout = id => {
+      clearTimeout(id);
+      if (timers.has(id)) timers.set(id, 'cancelled');
+    };
+    return timers;
+  });
+  return () => tracked.evaluate(timers => [...timers.values()]);
+}

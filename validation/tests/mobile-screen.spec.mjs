@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { openFullscreenSettings, closeFullscreenSettings, normalView, physicsReady, physicsState, syntheticAudio } from '../physics-state.mjs';
-import { meterPoint } from '../meter-input.mjs';
+import { meterPoint, watchReadoutExpiry } from '../meter-input.mjs';
 
 test('iPhone sensor denial preserves mouse input and gravity continues after Stop', async ({ page }, info) => {
   const errors = [];
@@ -182,10 +182,13 @@ test('a tapped band shows its color and frequency above the graph for three seco
   // Sticky touch hover or focus must not bring the expired readout back.
   await page.waitForTimeout(300);
   await expect(readout).toBeHidden();
+  const readExpiry = await watchReadoutExpiry(page);
   await page.touchscreen.tap(lastHit.x, lastHit.y);
   await expect(readout).toBeVisible();
+  expect(await readExpiry()).toEqual(['pending']);
   await page.getByRole('link', { name: 'About', exact: true }).tap();
-  await page.waitForTimeout(3100);
+  await expect(page.getByRole('heading', { name: 'About Musical Lights', exact: true })).toBeVisible();
+  await expect.poll(readExpiry).toEqual(['cancelled']);
   expect(errors).toEqual([]);
 });
 
