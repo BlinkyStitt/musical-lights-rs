@@ -1,5 +1,6 @@
 [tools]
 wasm_bindgen = "0.2.128"
+wasm_opt = "version_123"
 
 [[hooks]]
 stage = "pre_build"
