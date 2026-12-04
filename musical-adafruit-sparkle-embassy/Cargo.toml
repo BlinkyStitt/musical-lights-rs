@@ -10,7 +10,7 @@ path = "./src/bin/main.rs"
 
 [dependencies]
 
-defmt = "=1.1.1"
+defmt = "=1.2.0"
 embedded-io = "=0.7.1"
 embedded-io-async = "=0.7.0"
 esp-alloc = { version = "=0.11.0", features = ["esp32"] }

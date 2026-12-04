@@ -12,7 +12,7 @@ world_magnetic_model = { version = "=1.2025.0", default-features = false }
 ahrs = { git = "https://github.com/jmagnuson/ahrs-rs", rev = "0b04dfe5e23fd0af9dbea1d24116e4c5b69d3ed9", default-features = false, features = ["field_access"] }
 cobs = { version = "=0.5.1", default-features = false }
 crc = "=3.4.0"
-defmt = { version = "=1.1.1", default-features = false, optional = true }
+defmt = { version = "=1.2.0", default-features = false, optional = true }
 embassy-time = { optional = true, version = "=0.5.1" }
 enterpolation = { version = "=0.3.0", default-features = false, features = [
     "bspline",
