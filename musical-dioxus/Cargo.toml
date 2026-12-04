@@ -43,8 +43,6 @@ wasm-bindgen-test = "=0.3.78"
 [features]
 default = ["web"]
 web = ["dioxus/web"]
-desktop = ["dioxus/desktop"]
-mobile = ["dioxus/mobile"]
 
 [profile.release]
 opt-level = 'z'
