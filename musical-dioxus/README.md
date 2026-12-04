@@ -6,7 +6,7 @@ From the repository root, run `python3 validation/install_tools.py web`, then ad
 
 ```sh
 dx serve --web
-dx build --web --release --locked
+dx build --web --release --locked --debug-symbols=false
 ```
 
 Run these commands from this package directory. The release page is in
