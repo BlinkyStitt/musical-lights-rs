@@ -83,6 +83,32 @@ class CiToolsTests(unittest.TestCase):
                         installed.read_text(), f"#!/bin/sh\necho {binary}\n"
                     )
 
+    def test_shared_library_is_installed_relative_to_the_executable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tools = Path(directory) / ".tools"
+            bindir = tools / "bin"
+
+            def archive(_url, destination):
+                with tarfile.open(destination, mode="w:gz") as package:
+                    for name in ("bin/wasm-opt", "lib/libbinaryen.dylib"):
+                        data = name.encode()
+                        member = tarfile.TarInfo(f"binaryen/{name}")
+                        member.size = len(data)
+                        package.addfile(member, BytesIO(data))
+
+            with patch("install_tools.download", side_effect=archive):
+                install_tools.install_archive(
+                    "https://example.invalid/binaryen",
+                    ["wasm-opt"],
+                    bindir,
+                    libraries=("libbinaryen.dylib",),
+                )
+
+            self.assertEqual((bindir / "wasm-opt").stat().st_mode & 0o777, 0o755)
+            self.assertEqual(
+                (tools / "lib/libbinaryen.dylib").read_bytes(), b"lib/libbinaryen.dylib"
+            )
+
     def test_checksum_mismatch_preserves_the_existing_binary(self):
         with tempfile.TemporaryDirectory() as directory:
             bindir = Path(directory)
