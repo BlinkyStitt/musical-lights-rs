@@ -29,13 +29,30 @@ export async function tempoMicrophone(page) {
     };
     MediaDevices.prototype.getUserMedia = async () => {
       const context = tempoCapture.contexts.at(-1);
-      // Keep the second tempo playing through polling even if the Linux
-      // software renderer interrupts some audio callbacks.
-      const buffer = context.createBuffer(1, 66 * context.sampleRate, context.sampleRate);
-      buffer.copyToChannel(tempoPCM(20, 100, context.sampleRate), 0);
-      buffer.copyToChannel(tempoPCM(46, 150, context.sampleRate), 0, 20 * context.sampleRate);
-      const source = context.createBufferSource(), destination = context.createMediaStreamDestination();
-      source.buffer = buffer; source.connect(destination); source.start();
+      const destination = context.createMediaStreamDestination();
+      const pulseSource = bpm => {
+        // Six seconds contains a whole number of beats at both fixture tempos.
+        const samples = tempoPCM(6, bpm, context.sampleRate);
+        const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+        buffer.copyToChannel(samples, 0);
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(destination);
+        return source;
+      };
+      const initial = pulseSource(100);
+      const start = context.currentTime;
+      initial.start(start);
+      tempoCapture.advance = () => {
+        // Keep the microphone stream and its samples running through the change.
+        // Switch sources on the next 100 BPM beat with time to schedule both.
+        const beat = 60 / 100;
+        const next = pulseSource(150);
+        const at = start + Math.ceil((context.currentTime - start + .01) / beat) * beat;
+        next.start(at);
+        initial.stop(at);
+      };
       const track = destination.stream.getAudioTracks()[0];
       Object.defineProperty(track, 'getSettings', { value: () => ({ sampleRate: 48000,
         autoGainControl: false, echoCancellation: false, noiseSuppression: false, deviceId: 'tempo-test-input' }) });

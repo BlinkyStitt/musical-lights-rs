@@ -32,7 +32,7 @@ def run(args, directory):
 
 
 def physics_native(cargo, directory):
-    run(cargo + ["test", "--locked"], directory)
+    run(cargo + ["nextest", "run", "--locked", "--no-fail-fast"], directory)
     run(
         cargo + ["clippy", "--locked", "--all-targets", "--", "-D", "warnings"],
         directory,
@@ -184,7 +184,10 @@ def validate(name):
                 if features is None
                 else ["--no-default-features", "--features", features]
             )
-            run(cargo + ["test", "--locked"] + flags, directory)
+            run(
+                cargo + ["nextest", "run", "--locked", "--no-fail-fast"] + flags,
+                directory,
+            )
         for features in [
             "libm",
             "libm,alloc",
@@ -267,7 +270,9 @@ def validate(name):
         )
         run(["python3", "build.py"], directory)
     elif name == "terminal":
-        run(cargo + ["test", "--locked", "--lib"], directory)
+        run(
+            cargo + ["nextest", "run", "--locked", "--no-fail-fast", "--lib"], directory
+        )
         run(
             cargo + ["clippy", "--locked", "--all-targets", "--", "-D", "warnings"],
             directory,
@@ -291,7 +296,10 @@ def validate(name):
             directory,
         )
         if name == "leptos":
-            run(cargo + ["test", "--locked", "--lib"], directory)
+            run(
+                cargo + ["nextest", "run", "--locked", "--no-fail-fast", "--lib"],
+                directory,
+            )
             run(
                 cargo + ["clippy", "--locked", "--tests", "--", "-D", "warnings"],
                 directory,

@@ -50,11 +50,13 @@ jobs:
           if [ ! -x .tools/worker/bin/worker-build ]; then
             cargo install worker-build --version 0.8.7 --locked --root .tools/worker
           fi
+          python3 validation/install_tools.py nextest
           npm ci --prefix musical-recognition-worker
       - name: Check Rust
         run: |
           cargo fmt --manifest-path musical-recognition-worker/Cargo.toml --check
-          cargo test --locked --manifest-path musical-recognition-worker/Cargo.toml
+          export PATH="$PWD/.tools/bin:$PATH"
+          cargo nextest run --locked --no-fail-fast --manifest-path musical-recognition-worker/Cargo.toml
           cargo clippy --locked --manifest-path musical-recognition-worker/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
       - name: Build deployment bundle without credentials
         run: npm --prefix musical-recognition-worker run deploy -- --dry-run
