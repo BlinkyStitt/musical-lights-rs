@@ -28,6 +28,14 @@ GH_LINUX_SHA256 = {
     "arm64": "b1278c75107423d818f1937fd92cafc9e5e9b606631568f68d7fb816f5885a02",
 }
 
+BINARYEN_VERSION = 123
+BINARYEN_SHA256 = {
+    "aarch64-linux": "4b6bd61ba6cd3b18c993b4657d93426c782f9b91b74be0d38018cd8be1319376",
+    "x86_64-linux": "e959f2170af4c20c552e9de3a0253704d6a9d2766e8fdb88e4d6ac4bae9388fe",
+    "arm64-macos": "74428be348c1a09863e7b642a1fa948cabf8ec9561052233d8288e941951725b",
+    "x86_64-macos": "cc18b14d2b673d9c66bf54f31ff2b0ceb23ba5132455b893965ae2792f9e00dd",
+}
+
 
 def download(url: str, destination: Path) -> None:
     """Retry transient upstream failures; never replace a good file with a partial one."""
@@ -54,7 +62,7 @@ def download(url: str, destination: Path) -> None:
                 time.sleep(2**attempt)
 
 
-def install_archive(url, binaries, bindir, *, sha256=None):
+def install_archive(url, binaries, bindir, *, sha256=None, libraries=()):
     with tempfile.TemporaryDirectory() as directory:
         archive = Path(directory) / "tools.tar.gz"
         download(url, archive)
@@ -64,18 +72,24 @@ def install_archive(url, binaries, bindir, *, sha256=None):
             if digest != sha256:
                 raise ValueError("CLI archive checksum mismatch")
         with tarfile.open(archive) as package:
-            for binary in binaries:
-                member = next(
-                    m
-                    for m in package.getmembers()
-                    if m.isfile() and Path(m.name).name == binary
-                )
-                source = package.extractfile(member)
-                if source is None:
-                    raise ValueError(f"Missing binary {binary}")
-                with source, (bindir / binary).open("wb") as destination:
-                    shutil.copyfileobj(source, destination)
-                (bindir / binary).chmod(0o755)
+            for names, folder, mode in (
+                (libraries, bindir.parent / "lib", 0o644),
+                (binaries, bindir, 0o755),
+            ):
+                for name in names:
+                    member = next(
+                        m
+                        for m in package.getmembers()
+                        if m.isfile() and Path(m.name).name == name
+                    )
+                    source = package.extractfile(member)
+                    if source is None:
+                        raise ValueError(f"Missing file {name}")
+                    folder.mkdir(parents=True, exist_ok=True)
+                    path = folder / name
+                    with source, path.open("wb") as destination:
+                        shutil.copyfileobj(source, destination)
+                    path.chmod(mode)
 
 
 def main():
@@ -193,9 +207,15 @@ def main():
             archive = Path(directory) / "node.tar.gz"
             download(f"https://nodejs.org/dist/v26.12.1/{node_name}.tar.gz", archive)
             subprocess.run(["tar", "-xzf", str(archive), "-C", directory], check=True)
+            node_directory = ROOT / ".tools/node"
+            # copytree cannot replace npm and npx symlinks on reinstall.
+            for binary in ("npm", "npx"):
+                link = node_directory / "bin" / binary
+                if link.is_symlink():
+                    link.unlink()
             shutil.copytree(
                 Path(directory) / node_name,
-                ROOT / ".tools/node",
+                node_directory,
                 symlinks=True,
                 dirs_exist_ok=True,
             )
@@ -234,6 +254,20 @@ def main():
                 f"https://github.com/{repository}/releases/download/{tag}/{asset}",
                 binaries,
                 bindir,
+            )
+        if args.group in ("site", "web"):
+            binaryen_target = (
+                f"{machine}-linux"
+                if system == "unknown-linux-gnu"
+                else ("arm64-macos" if machine == "aarch64" else "x86_64-macos")
+            )
+            release = f"version_{BINARYEN_VERSION}"
+            install_archive(
+                f"https://github.com/WebAssembly/binaryen/releases/download/{release}/binaryen-{release}-{binaryen_target}.tar.gz",
+                ["wasm-opt"],
+                bindir,
+                sha256=BINARYEN_SHA256[binaryen_target],
+                libraries=("libbinaryen.dylib",) if system == "apple-darwin" else (),
             )
     print(f"Add {bindir} to PATH")
 

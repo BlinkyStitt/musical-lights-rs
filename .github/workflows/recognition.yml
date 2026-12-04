@@ -19,6 +19,9 @@ jobs:
       recognition: ${{ steps.changes.outputs.recognition }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # Include the base parent of GitHub's PR merge commit for the diff.
+          fetch-depth: 2
       - id: changes
         run: python3 validation/ci.py changes
   worker:
