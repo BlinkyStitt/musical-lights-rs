@@ -132,7 +132,7 @@ class PhysicsValidationTests(unittest.TestCase):
                     directory,
                 ),
                 (cargo + ["fmt", "--all", "--", "--check"], directory),
-                (cargo + ["test", "--locked"], directory),
+                (cargo + ["nextest", "run", "--locked", "--no-fail-fast"], directory),
                 (
                     cargo
                     + ["clippy", "--locked", "--all-targets", "--", "-D", "warnings"],
