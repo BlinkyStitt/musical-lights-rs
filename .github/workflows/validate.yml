@@ -148,7 +148,7 @@ jobs:
       - name: Cache pinned web tools
         if: needs.plan.outputs.reuse != 'true'
         id: web-tools
-        uses: actions/cache@v6.1.0
+        uses: actions/cache/restore@v6.1.0
         with:
           path: .tools
           key: site-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('validation/install_tools.py') }}
@@ -156,6 +156,12 @@ jobs:
         if: needs.plan.outputs.reuse != 'true' && steps.web-tools.outputs.cache-hit != 'true'
       - run: python3 validation/install_tools.py nextest
         if: needs.plan.outputs.reuse != 'true' && steps.web-tools.outputs.cache-hit != 'true'
+      - name: Save pinned web tools
+        if: needs.plan.outputs.reuse != 'true' && steps.web-tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .tools
+          key: ${{ steps.web-tools.outputs.cache-primary-key }}
       - name: Validate and build compiled packages once
         if: needs.plan.outputs.reuse != 'true'
         run: python3 validation/validate.py physics-wasm worklet leptos

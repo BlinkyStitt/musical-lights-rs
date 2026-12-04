@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 from types import MappingProxyType
 
+from install_tools import BINARYEN_VERSION
+
 ROOT = Path(__file__).resolve().parents[1]
 NIGHTLY = "nightly-2026-09-10"
 ESP = "esp-1.98.1.0"
@@ -306,6 +308,7 @@ def validate(name):
             )
             cli_version("trunk", "0.22.0-beta.5")
             cli_version("wasm-bindgen", "0.2.128")
+            cli_version("wasm-opt", f"version {BINARYEN_VERSION}")
             run(["trunk", "build", "--locked", "--release"], directory)
         elif name == "dioxus":
             cli_version("dx", "0.8.0-alpha.1")
