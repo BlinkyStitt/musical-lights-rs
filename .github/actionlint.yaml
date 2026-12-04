@@ -1,2 +1,6 @@
 self-hosted-runner:
-  labels: [ski-gpu-blink-any-small, ski-kvm-musical-linux]
+  labels:
+    - ski-gpu-blink-any-small
+    - ski-gpu-blink-intel-small
+    - ski-gpu-blink-nvidia-small
+    - ski-kvm-musical-linux

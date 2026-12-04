@@ -5,13 +5,25 @@ permissions:
   contents: read
 jobs:
   webgl:
-    name: Hardware WebGL
+    name: Hardware WebGL (${{ matrix.vendor }})
     if: github.ref == 'refs/heads/main'
-    runs-on: ski-gpu-blink-any-small
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - vendor: Intel
+            runner: ski-gpu-blink-intel-small
+            renderer: Intel
+          - vendor: NVIDIA
+            runner: ski-gpu-blink-nvidia-small
+            renderer: Tesla T4
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 5
     steps:
       - name: Verify Chrome uses the assigned GPU
         shell: bash
+        env:
+          EXPECTED_RENDERER: ${{ matrix.renderer }}
         run: |
           set -euo pipefail
           scratch=$(mktemp -d)
@@ -30,7 +42,7 @@ jobs:
             echo '::error::Pinned Playwright Chromium (revision 1248) is missing or not executable in the GPU guest.'
             exit 1
           fi
-          "$browser" --headless --no-sandbox --disable-dev-shm-usage \
+          timeout --signal=TERM --kill-after=5s 60s "$browser" --headless --no-sandbox --disable-dev-shm-usage \
             --use-gl=angle --use-angle=gl --enable-gpu \
             --user-data-dir="$scratch/profile" --dump-dom "file://$scratch/probe.html" \
             > "$scratch/result.html" 2> "$scratch/chrome.log" || {
@@ -39,6 +51,7 @@ jobs:
             }
           python3 - "$scratch/result.html" <<'PY'
           from pathlib import Path
+          import os
           import re
           import sys
 
@@ -48,8 +61,9 @@ jobs:
               raise SystemExit('Chrome did not report a WebGL renderer')
           renderer = match.group(1)
           print(f'WebGL renderer: {renderer}')
-          if not re.search(r'virgl.*(?:Intel|Tesla T4)', renderer, re.IGNORECASE):
-              raise SystemExit('Chrome did not use the assigned GPU')
+          expected = os.environ['EXPECTED_RENDERER']
+          if not re.search(r'virgl.*' + re.escape(expected), renderer, re.IGNORECASE):
+              raise SystemExit(f'Chrome did not use the assigned {expected} GPU')
           if re.search(r'llvmpipe|softpipe|swiftshader|software', renderer, re.IGNORECASE):
               raise SystemExit('Chrome used a software renderer')
           PY
