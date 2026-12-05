@@ -1,7 +1,7 @@
 name: Song recognition Worker
 on:
   push:
-    branches: [main]
+    branches: ['**']
     paths: ['musical-recognition-worker/**', '.github/workflows/recognition.yml', 'rust-toolchain.toml', '.cargo/**']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -22,6 +22,9 @@ jobs:
         with:
           # Include the base parent of GitHub's PR merge commit for the diff.
           fetch-depth: 2
+          ref: ${{ github.sha }}
+      - name: Verify the exact event revision
+        run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
       - id: changes
         run: python3 validation/ci.py changes
   worker:
