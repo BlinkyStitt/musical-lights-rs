@@ -1143,6 +1143,7 @@ test('active microphone PCM reaches the BPM counter, rejects stale packets and r
     await listening.check();
     await expect(page.locator('.audio-card')).toHaveAttribute('data-audio-state', 'playing');
     await expect(readout).toBeVisible();
+    expect(await page.evaluate(() => syntheticMicrophoneWorkletLoads)).toBe(1);
     await expect.poll(() => page.evaluate(() => tempoCapture.last?.tempo ?? 0), { timeout: 18000 }).toBeGreaterThan(90);
     await expect.poll(async () => parseInt(await readout.textContent()), { timeout: 3000 }).toBeGreaterThan(85);
     const first = await readout.textContent();
@@ -1160,6 +1161,7 @@ test('active microphone PCM reaches the BPM counter, rejects stale packets and r
     await listening.check();
     await expect(page.locator('.audio-card')).toHaveAttribute('data-audio-state', 'playing');
     await expect.poll(() => page.evaluate(() => tempoCapture.last?.sessionId !== tempoCapture.retired.sessionId)).toBe(true);
+    expect(await page.evaluate(() => syntheticMicrophoneWorkletLoads)).toBe(2);
     // Deliver at the production port boundary. No DOM tempo events are injected.
     const stale = await page.evaluate(() => {
       const before = tempoDelivery.count, packet = { ...tempoCapture.retired, tempo: 199, tempoConfidence: 1 };
@@ -1178,7 +1180,7 @@ test('active microphone PCM reaches the BPM counter, rejects stale packets and r
     await listening.uncheck(); await expect(readout).toBeHidden(); await expect(readout).toHaveText('');
   } finally {
     await info.attach('tempo-delivery.json', { body: JSON.stringify(await page.evaluate(() => ({
-      ...tempoDelivery, packets: tempoCapture.packets, sessions: tempoCapture.nodes.length,
+      ...tempoDelivery, packets: tempoCapture.packets, sessions: tempoCapture.nodes.length, continuity: tempoCapture.last?.continuity,
     }))), contentType: 'application/json' });
   }
 });
