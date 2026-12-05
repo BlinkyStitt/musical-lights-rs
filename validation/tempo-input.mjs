@@ -9,7 +9,41 @@ export function tempoPCM(seconds, bpm, rate = 48000) {
   });
 }
 
+// Count the PCM samples delivered by a synthetic microphone graph. Chromium
+// can repeat or skip its worklet frame index while this graph delivers PCM.
+// Real microphone clock recovery is covered by audio-recovery.spec.mjs.
+async function continuousSyntheticMicrophoneClock(page) {
+  // Chromium AudioWorklet module requests bypass Playwright routing.
+  await page.addInitScript(() => {
+    if (!globalThis.AudioWorklet) return;
+    const load = AudioWorklet.prototype.addModule;
+    window.syntheticMicrophoneWorkletLoads = 0;
+    AudioWorklet.prototype.addModule = async function(url, options) {
+      const module = new URL(url, document.baseURI);
+      if (!module.pathname.endsWith('/loudness/processor.js')) return load.call(this, url, options);
+      const response = await fetch(module);
+      if (!response.ok) throw new Error(`Cannot load synthetic microphone worklet: ${response.status}`);
+      const source = await response.text();
+      const capture = 'return this.analyze(samples, currentFrame);';
+      if (!source.includes(capture)) throw new Error('Cannot locate the capture sample clock');
+      const fixture = source.replace(capture, `
+        const firstSample = this.syntheticMicrophoneFrame ?? currentFrame;
+        this.syntheticMicrophoneFrame = firstSample + samples.length;
+        return this.analyze(samples, firstSample);
+      `);
+      const modified = URL.createObjectURL(new Blob([fixture], { type: 'text/javascript' }));
+      try {
+        await load.call(this, modified, options);
+        window.syntheticMicrophoneWorkletLoads++;
+      } finally {
+        URL.revokeObjectURL(modified);
+      }
+    };
+  });
+}
+
 export async function tempoMicrophone(page) {
+  await continuousSyntheticMicrophoneClock(page);
   await page.addInitScript(`window.tempoPCM = ${tempoPCM.toString()};`);
   await page.addInitScript(() => {
     const Context = window.AudioContext, Node = window.AudioWorkletNode;
