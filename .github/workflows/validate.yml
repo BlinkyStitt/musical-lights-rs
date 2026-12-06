@@ -1,22 +1,8 @@
 name: Website validation and deployment
 on:
+  # The plan checks each pushed revision and selects the affected suites.
   push:
     branches: ['**']
-    paths:
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'musical-lights-core/**'
-      - 'validation/**'
-      - '!validation/demos.config.mjs'
-      - '!validation/tests/other-apps.spec.mjs'
-      - '.github/workflows/validate.yml'
-      - '.github/workflows/gpu-runner-network.yml'
-      - '**/.cargo/**'
-      - '**/rust-toolchain*'
-      - 'musical-leptos/**'
-      - 'musical-lights-worklet/**'
-      - 'musical-lights-physics/**'
-      - 'docs/audio-audit-results/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
