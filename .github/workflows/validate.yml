@@ -178,7 +178,7 @@ jobs:
   loudness-reference:
     needs: plan
     if: needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
-    runs-on: ski-kvm-musical-linux
+    runs-on: ski-kvm-musical-shell
     concurrency:
       group: site-reference-${{ github.ref }}
       cancel-in-progress: true
