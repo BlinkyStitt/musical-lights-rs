@@ -287,8 +287,15 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 852 }
           });
           expect(help.fits).toBe(true);
           await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Increase Camera angle (degrees)', exact: true }), { scroll: true });
-          await expect.poll(() => page.evaluate(() => Number(document.querySelector('.camera-rotation').value) === Math.min(40, angleAtStep + 1))).toBe(true);
-          await page.getByRole('button', { name: 'Close settings', exact: true }).press('Shift+Tab');
+          const close = page.getByRole('button', { name: 'Close settings', exact: true });
+          await expect.poll(() => close.evaluateAll(nodes => {
+            const angle = Number(document.querySelector('.camera-rotation').value);
+            if (nodes.length !== 1 || angle !== Math.min(40, angleAtStep + 1)) return false;
+            const [button] = nodes;
+            button.focus();
+            return document.activeElement === button;
+          })).toBe(true);
+          await page.keyboard.press('Shift+Tab');
           expect(await page.evaluate(() => document.querySelector('.fullscreen-settings').contains(document.activeElement))).toBe(true);
           await page.keyboard.press('Escape');
           await expect.poll(() => page.evaluate(() => {
