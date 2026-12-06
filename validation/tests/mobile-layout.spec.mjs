@@ -2,8 +2,12 @@ import { test, expect, devices } from '@playwright/test';
 import { physicsReady, scrollingIntersections } from '../physics-state.mjs';
 import { meterPoint } from '../meter-input.mjs';
 import { expectToolbarFits } from '../fullscreen-toolbar.mjs';
+import { clickControlAtHitPoint } from '../control-input.mjs';
 
 const origin = 'http://127.0.0.1:8101';
+// The canvas can resize on the next frame after a turn. Start with
+// frame-sized intervals, then back off if the renderer takes longer.
+const rotationPollIntervals = [16, 32, 64, 100, 250, 500, 1000];
 
 // Resolve native touch points in one browser call. Settings controls also need
 // scrolling and two stable animation frames before the hit check. Keeping that
@@ -135,7 +139,7 @@ test(`phone opens expanded without capture and keeps settings in the top half wi
     for (const viewport of [{ width: 393, height: 852 }, { width: 568, height: 320 }]) {
       await page.setViewportSize(viewport);
       await expectToolbarFits(page);
-      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
       const selectors = ['label:has(.listening-toggle)', 'label:has(.identify-song)',
         'label:has(.motion-button)', 'label:has(.scroll-lights)', '.frame-rate', '.camera-rotation', '.camera-zoom', '.camera-x', '.camera-y'];
       expect(await scrollingIntersections(page, selectors)).toEqual(Object.fromEntries(selectors.map(selector => [selector, 1])));
@@ -159,14 +163,13 @@ test(`phone opens expanded without capture and keeps settings in the top half wi
         sceneLarge: document.querySelector('#dancinglights').getBoundingClientRect().height >= 200,
         fps: /^\d+ FPS$/.test(document.querySelector('.frame-rate').textContent),
       }))).toEqual({ angle: 29, sceneLarge: true, fps: true });
-      await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+      await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
       await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).not.toBeVisible();
       await expectToolbarFits(page);
       expect(await scrollingIntersections(page, ['.physics-status', '.fullscreen-button'])).toEqual({ '.physics-status': 1, '.fullscreen-button': 1 });
     }
-    await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).tap();
+    await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Exit fullscreen', exact: true }));
     await expect(page.locator('.audio-card')).not.toHaveAttribute('data-expanded', '');
-    await page.setViewportSize({ width: 393, height: 852 });
   } finally { await context.close(); }
 });
 
@@ -174,10 +177,9 @@ for (const route of ['/', '/advanced/']) for (const reducedMotion of ['reduce', 
 for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 852 }, { width: 568, height: 320 }]) {
   test(`manual quarter turns fit the whole view and top-layer Settings on ${route} (${reducedMotion}, ${viewport.width}px)`, async ({ browser }, info) => {
     test.setTimeout(120000);
-    const context = await browser.newContext({ ...devices['iPhone 13'], viewport });
+    const context = await browser.newContext({ ...devices['iPhone 13'], viewport, reducedMotion });
     try {
       const page = await context.newPage();
-      await page.emulateMedia({ reducedMotion });
       await page.addInitScript(() => {
         window.micRequests = 0; window.motionRequests = 0;
         for (const name of ['DeviceMotionEvent', 'DeviceOrientationEvent']) {
@@ -234,15 +236,25 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 852 }
               identity: v === identity.view && v.worker === identity.worker && v.renderer === identity.renderer && v.balls === identity.balls && card.querySelector('.listening-toggle') === identity.listening,
               scrollLocked: getComputedStyle(document.documentElement).overflow === 'hidden',
               requests: window.micRequests + window.motionRequests };
-          }, { turn, video })).toEqual({ fit: true, dimensions: true, canvas: true, toolbar: true, video: true, identity: true, scrollLocked: true, requests: 0 });
-          await page.getByRole('checkbox', { name: 'Phone motion', exact: true }).focus();
-          await expect.poll(() => page.evaluate(turn => {
-            const card = document.querySelector('.audio-card'), node = card.querySelector('.control-help'), help = node.getBoundingClientRect();
-            return { text: node.textContent.includes('Phone motion lets measured tilt'),
-              unchanged: card.hasAttribute('data-expanded') && card.displayQuarterTurn === turn && micRequests === 0 && motionRequests === 0,
-              visible: help.width > 0 && help.height > 0 && getComputedStyle(node).visibility === 'visible',
-              fits: help.left >= 0 && help.top >= 0 && help.right <= innerWidth && help.bottom <= innerHeight };
-          }, turn)).toEqual({ text: true, unchanged: true, visible: true, fits: true });
+          }, { turn, video }), { intervals: rotationPollIntervals }).toEqual({ fit: true, dimensions: true, canvas: true, toolbar: true, video: true, identity: true, scrollLocked: true, requests: 0 });
+          const motion = page.getByRole('checkbox', { name: 'Phone motion', exact: true });
+          let focusMotion = true;
+          await expect.poll(async () => {
+            // Focus once and read the resulting help in the same browser call.
+            const state = await motion.evaluateAll((nodes, { turn, focusMotion }) => {
+              if (nodes.length !== 1) return { motionSwitches: nodes.length };
+              const [checkbox] = nodes;
+              if (focusMotion) checkbox.focus();
+              const card = checkbox.closest('.audio-card'), node = card.querySelector('.control-help'), help = node.getBoundingClientRect();
+              return { motionSwitches: 1, focused: document.activeElement === checkbox,
+                text: node.textContent.includes('Phone motion lets measured tilt'),
+                unchanged: card.hasAttribute('data-expanded') && card.displayQuarterTurn === turn && micRequests === 0 && motionRequests === 0,
+                visible: help.width > 0 && help.height > 0 && getComputedStyle(node).visibility === 'visible',
+                fits: help.left >= 0 && help.top >= 0 && help.right <= innerWidth && help.bottom <= innerHeight };
+            }, { turn, focusMotion });
+            if (state.motionSwitches === 1) focusMotion = false;
+            return state;
+          }).toEqual({ motionSwitches: 1, focused: true, text: true, unchanged: true, visible: true, fits: true });
           const point = await meterPoint(page, page.getByRole('meter').nth(12), { scroll: false });
           await page.touchscreen.tap(point.x, point.y);
           // Scrolling continues under normal motion. The trusted pointer hit
@@ -275,8 +287,14 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 852 }
           });
           expect(help.fits).toBe(true);
           await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Increase Camera angle (degrees)', exact: true }), { scroll: true });
-          await expect.poll(() => page.evaluate(() => Number(document.querySelector('.camera-rotation').value) === Math.min(40, angleAtStep + 1))).toBe(true);
-          await page.getByRole('button', { name: 'Close settings', exact: true }).focus();
+          const close = page.getByRole('button', { name: 'Close settings', exact: true });
+          await expect.poll(() => close.evaluateAll(nodes => {
+            const angle = Number(document.querySelector('.camera-rotation').value);
+            if (nodes.length !== 1 || angle !== Math.min(40, angleAtStep + 1)) return false;
+            const [button] = nodes;
+            button.focus();
+            return document.activeElement === button;
+          })).toBe(true);
           await page.keyboard.press('Shift+Tab');
           expect(await page.evaluate(() => document.querySelector('.fullscreen-settings').contains(document.activeElement))).toBe(true);
           await page.keyboard.press('Escape');
@@ -290,17 +308,16 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 393, height: 852 }
         }
       }
       expect(await page.evaluate(() => ({ count: rotationContinuity.length, preserved: rotationContinuity.every(Boolean), resets: rotationResets }))).toEqual({ count: 8, preserved: true, resets: 0 });
-      await page.locator('.rotate-display').focus();
-      await page.keyboard.press('Enter');
+      await page.locator('.rotate-display').press('Enter');
       await expect(page.locator('.audio-card')).toHaveAttribute('data-display-rotation', '1');
       const routeBeforeExit = page.url();
-      await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).tap();
-      await expect(page).toHaveURL(routeBeforeExit);
-      await expect(page.locator('.audio-card')).not.toHaveAttribute('data-expanded', '');
-      expect(await page.locator('.audio-card').evaluate(n => getComputedStyle(n).transform)).toBe('none');
+      await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Exit fullscreen', exact: true }));
+      await expect.poll(() => page.evaluate(() => {
+        const card = document.querySelector('.audio-card');
+        return { url: location.href, expanded: card.hasAttribute('data-expanded'), transform: getComputedStyle(card).transform };
+      })).toEqual({ url: routeBeforeExit, expanded: false, transform: 'none' });
       await page.getByRole('button', { name: 'Fullscreen', exact: true }).tap();
       await expect(page.locator('.rotate-display')).toHaveAccessibleName('Rotate view clockwise, current rotation 90 degrees');
-      await page.setViewportSize({ width: 393, height: 852 });
     } finally { await context.close(); }
   });
 }
