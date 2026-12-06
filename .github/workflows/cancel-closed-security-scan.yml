@@ -1,0 +1,19 @@
+name: "Cancel closed PR: security-scan.yml"
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: "pr-ci-security-scan.yml-pull_request-${{ github.event.pull_request.number || format('unknown-close-{0}', github.run_id) }}"
+  cancel-in-progress: true
+
+jobs:
+  cancel:
+    # Reserve the concurrency group without starting a job.
+    if: ${{ github.event.action != 'closed' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: ':'
