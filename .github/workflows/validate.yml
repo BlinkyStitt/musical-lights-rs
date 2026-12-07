@@ -297,7 +297,11 @@ jobs:
       run:
         shell: bash
     outputs:
-      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      artifact_ids: >-
+        ${{ steps.upload-00.outputs.artifact-id }},
+        ${{ steps.upload-01.outputs.artifact-id }},
+        ${{ steps.upload-02.outputs.artifact-id }},
+        ${{ steps.upload-03.outputs.artifact-id }}
       archive_sha: ${{ steps.package.outputs.archive_sha }}
     steps:
       # GPU guests can fetch Actions artifacts but block the Playwright CDN.
@@ -314,11 +318,40 @@ jobs:
           done
           tar -czf "$bundle" "${browsers[@]}"
           echo "archive_sha=$(sha256sum "$bundle" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          # Let download-artifact fetch four equally sized parts in parallel.
+          split -n 4 -d "$bundle" "$GITHUB_WORKSPACE/gpu-browser-part-"
       - uses: actions/upload-artifact@v7.0.2
-        id: upload
+        id: upload-00
         with:
-          name: gpu-browser-binaries
-          path: gpu-browser-binaries.tar.gz
+          name: gpu-browser-part-00
+          path: gpu-browser-part-00
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7.0.2
+        id: upload-01
+        with:
+          name: gpu-browser-part-01
+          path: gpu-browser-part-01
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7.0.2
+        id: upload-02
+        with:
+          name: gpu-browser-part-02
+          path: gpu-browser-part-02
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7.0.2
+        id: upload-03
+        with:
+          name: gpu-browser-part-03
+          path: gpu-browser-part-03
           compression-level: 0
           retention-days: 1
           overwrite: true
@@ -354,19 +387,23 @@ jobs:
         env:
           PRODUCER_RUN: ${{ needs.plan.outputs.run_id || github.run_id }}
         run: python3 validation/ci.py unpack .ci/site "$PRODUCER_RUN"
-      - uses: actions/download-artifact@v8.0.2
+      - name: Download browser bundle parts in parallel
+        uses: actions/download-artifact@v8.0.2
         env:
           NODE_OPTIONS: --require "${{ github.workspace }}/validation/runner-network.cjs"
         with:
-          artifact-ids: ${{ needs.gpu-browsers.outputs.artifact_id }}
+          artifact-ids: ${{ needs.gpu-browsers.outputs.artifact_ids }}
+          merge-multiple: true
           path: .ci/gpu-browser-archive
       - name: Verify and restore matching browser binaries
         env:
           EXPECTED_SHA: ${{ needs.gpu-browsers.outputs.archive_sha }}
         run: |
           set -euo pipefail
-          archive=.ci/gpu-browser-archive/gpu-browser-binaries.tar.gz
-          printf '%s  %s\n' "$EXPECTED_SHA" "$archive" | sha256sum --check
+          parts=.ci/gpu-browser-archive
+          archive="$parts/gpu-browser-binaries.tar.gz"
+          cat "$parts"/gpu-browser-part-{00,01,02,03} > "$archive"
+          printf '%s  %s\n' "$EXPECTED_SHA" "$archive" | sha256sum -c -
           mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
           tar -xzf "$archive" -C "$PLAYWRIGHT_BROWSERS_PATH"
       - uses: actions/setup-node@v7.1.0

@@ -375,7 +375,7 @@ class WebsiteValidationBarrierTests(unittest.TestCase):
             assert condition is not None
             self.assertEqual(condition[1], fresh[1])
         self.assertIn("needs: [plan, web, gpu-browsers]", job("gpu"))
-        self.assertIn("needs.gpu-browsers.outputs.artifact_id", job("gpu"))
+        self.assertIn("needs.gpu-browsers.outputs.artifact_ids", job("gpu"))
         self.assertIn("needs.gpu-browsers.outputs.archive_sha", job("gpu"))
         self.assertNotIn("gpu-network", job("gpu").split("steps:")[0])
         barrier = job("validated")
