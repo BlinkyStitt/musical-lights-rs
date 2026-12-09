@@ -12,4 +12,4 @@ dependencies = [
 dev = ["ruff==0.17.5", "ty==0.0.95"]
 
 [tool.uv]
-exclude-newer = "7 days"
+exclude-newer = "3 days"
