@@ -62,10 +62,11 @@ Reduced Motion, input-lifetime, and replay requirements.
 - Keep one browser worker per runner, zero retries and the serial startup/crash
   guard. CI may distribute the unchanged suite across isolated runners; require
   complete, unique test coverage before publishing a compiled artifact.
-- Pages publishes only after the validation barrier. Reuse requires an exact
-  source tree and build inputs, a trusted successful producer and verified
-  file digests. Keep serialized publishing and the latest-main check. Do not
-  deploy a failed validation or create approval gates for the solo developer.
+- Require the complete website validation barrier on PRs. A push to main
+  builds the merged revision and publishes after the build and artifact checks
+  pass. Keep serialized publishing and the latest-main check. For manual
+  validation reuse, require exact build inputs, a trusted successful producer
+  and verified file digests.
 - Report local checks, Linux CI, live provider checks, human listening,
   physical-device tests and production deployment separately. WebKit with an
   iPhone profile is browser evidence, not a physical-iPhone performance result.

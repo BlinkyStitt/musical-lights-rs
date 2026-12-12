@@ -1,7 +1,9 @@
 name: Song recognition Worker
 on:
   push:
-    branches: ['**']
+    branches:
+      - "**"
+      - "!main"
     paths: ['musical-recognition-worker/**', '.github/workflows/recognition.yml', 'rust-toolchain.toml', '.cargo/**']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]

@@ -532,16 +532,17 @@ def main():
     args = parser.parse_args()
     if args.command == "plan":
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-        site_required = website_required(
-            os.environ["GITHUB_EVENT_NAME"], changed_paths(event)
-        )
+        event_name = os.environ["GITHUB_EVENT_NAME"]
+        release = event_name == "push" and os.environ["GITHUB_REF"] == "refs/heads/main"
+        site_required = website_required(event_name, changed_paths(event))
         run_id, artifact = (
             ("", "")
-            if os.environ["GITHUB_EVENT_NAME"] == "pull_request"
+            if release or event_name == "pull_request"
             else reusable(os.environ["GITHUB_REPOSITORY"], inputs())
         )
         output(
             {
+                "release": release,
                 "reuse": bool(run_id),
                 "site_required": site_required,
                 "run_id": run_id,
@@ -556,7 +557,11 @@ def main():
             else (
                 f"Reuse verified validation from https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run_id}.\n"
                 if run_id
-                else "No exact validated artifact exists. Run the complete build and validation.\n"
+                else (
+                    "Build and publish the merged website.\n"
+                    if release
+                    else "Run the complete build and validation.\n"
+                )
             )
         )
         print(summary.strip())

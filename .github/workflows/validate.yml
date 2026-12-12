@@ -20,6 +20,7 @@ jobs:
       group: site-plan-${{ github.ref }}
       cancel-in-progress: true
     outputs:
+      release: ${{ steps.plan.outputs.release }}
       reuse: ${{ steps.plan.outputs.reuse }}
       site_required: ${{ steps.plan.outputs.site_required }}
       run_id: ${{ steps.plan.outputs.run_id }}
@@ -40,8 +41,11 @@ jobs:
       - run: python3 validation/install_tools.py ci
         if: steps.ci-tools.outputs.cache-hit != 'true'
       - run: .tools/bin/actionlint .github/workflows/*.yml
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       - run: python3 -m unittest discover -s validation/tooling -v
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       - run: python3 -m unittest discover -s validation/notification_tests -v
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       - name: Resolve exact validated source tree
         id: plan
         env:
@@ -53,7 +57,7 @@ jobs:
   core:
     name: rust (core)
     needs: plan
-    if: needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
+    if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-kvm-musical-linux
     concurrency:
       group: site-core-${{ github.ref }}
@@ -153,10 +157,10 @@ jobs:
           path: .tools
           key: ${{ steps.web-tools.outputs.cache-primary-key }}
       - name: Validate and build compiled packages once
-        if: needs.plan.outputs.reuse != 'true'
+        if: needs.plan.outputs.release != 'true' && needs.plan.outputs.reuse != 'true'
         run: python3 validation/validate.py physics-wasm worklet leptos
       - name: Run offline checks and collect full browser inventory
-        if: needs.plan.outputs.reuse != 'true'
+        if: needs.plan.outputs.release != 'true' && needs.plan.outputs.reuse != 'true'
         working-directory: validation
         run: |
           npm ci --ignore-scripts
@@ -164,9 +168,22 @@ jobs:
           mkdir -p ../.ci
           npx playwright test --project chromium --project chromium-permissions --project webkit-spectrum --project iphone-webkit --list --reporter=json > ../.ci/inventory.json
       - name: Record compiled bundle and digests
-        if: needs.plan.outputs.reuse != 'true'
+        if: needs.plan.outputs.release != 'true' && needs.plan.outputs.reuse != 'true'
         run: python3 validation/ci.py pack .ci/site .ci/inventory.json
+      - name: Build the merged website
+        if: needs.plan.outputs.release == 'true'
+        run: |
+          python3 validation/validate.py site-build
+          test -s musical-leptos/dist/index.html
+      - name: Package the merged website
+        if: needs.plan.outputs.release == 'true'
+        uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: musical-leptos/dist
+          include-hidden-files: true
+          retention-days: 1
       - uses: actions/upload-artifact@v7.0.2
+        if: needs.plan.outputs.release != 'true'
         id: compiled-bundle
         with:
           name: site-build-${{ github.run_attempt }}
@@ -177,7 +194,7 @@ jobs:
           if-no-files-found: error
   loudness-reference:
     needs: plan
-    if: needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
+    if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-kvm-musical-shell
     concurrency:
       group: site-reference-${{ github.ref }}
@@ -211,7 +228,7 @@ jobs:
   browser:
     name: Browser (${{ matrix.name }})
     needs: [plan, web]
-    if: needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
+    if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-kvm-musical-linux
     container:
       image: &playwright_image mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
@@ -285,7 +302,7 @@ jobs:
   gpu-browsers:
     name: Package GPU browser binaries
     needs: plan
-    if: needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
+    if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-kvm-musical-linux
     container:
       image: *playwright_image
@@ -327,7 +344,7 @@ jobs:
     name: GPU browser
     timeout-minutes: 60
     needs: [plan, web, gpu-browsers]
-    if: needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
+    if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-gpu-blink-any-small
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.ci/gpu-browsers
@@ -443,7 +460,8 @@ jobs:
     name: Validated website
     needs: [plan, core, web, loudness-reference, browser, gpu]
     if: >-
-      ${{ always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.site_required == 'true' }}
+      ${{ always() && !cancelled() && needs.plan.result == 'success' &&
+          needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' }}
     runs-on: ski-kvm-musical-linux
     concurrency:
       group: site-validated-${{ github.ref }}
@@ -517,7 +535,7 @@ jobs:
   required:
     name: Required website checks
     needs: [plan, validated]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.plan.outputs.release != 'true' }}
     runs-on: ski-kvm-musical-linux
     steps:
       - uses: actions/checkout@v7.0.1
@@ -525,12 +543,13 @@ jobs:
         env:
           CI_NEEDS: ${{ toJSON(needs) }}
   pages:
-    # Reuse skips ancestor test jobs. Check the validated result explicitly
-    # instead of GitHub's implicit success() check across all ancestors.
     if: >-
-      ${{ !cancelled() && needs.validated.result == 'success' && needs.required.result == 'success' &&
-          github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-    needs: [validated, required]
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'push' && needs.plan.outputs.release == 'true' &&
+            needs.plan.result == 'success' && needs.web.result == 'success') ||
+           (github.event_name == 'workflow_dispatch' &&
+            needs.validated.result == 'success' && needs.required.result == 'success')) }}
+    needs: [plan, web, validated, required]
     outputs:
       deployed: ${{ steps.deployment.outcome == 'success' }}
       page_url: ${{ steps.deployment.outputs.page_url }}
