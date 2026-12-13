@@ -200,7 +200,7 @@ workflow digest, runner platform, producer image, run/attempt and source commit.
 Consumers verify the same source, workflow recipe and OS/architecture. The workflow
 pins the build runner; its ambient image label remains a producer receipt rather
 than an input taken from the browser container.
-PRs always perform fresh validation. After a merge or manual dispatch, the plan
+PRs always perform fresh validation. On manual dispatch, the plan
 can reuse an unexpired artifact only from a successful same-repository PR run
 of this workflow with all required validation jobs passed. It verifies the
 source tree, build inputs, producer/commit relationship and every file digest.
@@ -210,7 +210,7 @@ pinned build and checks. Reuse does not modify the tested files or relabel their
 embedded build identity: the deployment run records its own main commit and
 links to the original producer. This reuses the complete successful PR validation,
 including fullscreen recovery, latency and tilt acceptance on one GPU.
-The merge run does not repeat GPU timing on unchanged bytes. To debug a runner
+The manual run does not repeat GPU timing on reused bytes. To debug a runner
 transfer failure, manually run GPU runner network evidence on `main`. It uses
 the shared pool and runs without action downloads. The validation barrier
 requires every fresh validator to succeed, or every reused validator to be
@@ -219,10 +219,11 @@ Missing, failed, canceled or duplicate producer validators reject reuse. This
 preserves the performance thresholds, one worker, zero retries and all required
 coverage; it does not establish more repeatable hardware frame times.
 
-Pages receives the exact validated `dist`, waits for the validation barrier,
-and checks current main before publishing. Publishing stays serialized and is
-not canceled by newer validation. Per-job concurrency cancels superseded PR and
-main validation; the latest-main check also prevents stale queued publication.
+A push to main builds the affected website from the exact merged revision
+and uploads its `dist` for Pages after checking the entry page. It runs no
+browser, GPU, or native test suite. Manual deployments keep their validation
+barrier. Pages verifies current main before publishing. Publishing stays
+serialized and the latest-main check prevents stale queued publication.
 Deployment notifications retain failure, cancellation and superseded-run rules.
 Only Pages receives Pages/OIDC permissions; artifact lookup/download uses read
 permissions. See the GitHub

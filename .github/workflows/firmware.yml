@@ -1,7 +1,9 @@
 name: Firmware validation
 on:
   push:
-    branches: ['**']
+    branches:
+      - "**"
+      - "!main"
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'

@@ -11,6 +11,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from validation import validate
 
 
+class ProductionSiteTests(unittest.TestCase):
+    def test_site_build_runs_only_the_three_production_builds(self):
+        with (
+            patch.object(validate, "run") as run,
+            patch.object(validate, "cli_version"),
+        ):
+            validate.validate("site-build")
+
+        root = validate.ROOT
+        self.assertEqual(
+            run.call_args_list,
+            [
+                call(["python3", "build.py"], root / "musical-lights-physics"),
+                call(["python3", "build.py"], root / "musical-lights-worklet"),
+                call(
+                    ["trunk", "build", "--locked", "--release"],
+                    root / "musical-leptos",
+                ),
+            ],
+        )
+
+
 class BrowserValidationTests(unittest.TestCase):
     def test_browser_runs_unfiltered_suite_after_installing_dependencies(self):
         with patch.object(validate.subprocess, "run") as run:
