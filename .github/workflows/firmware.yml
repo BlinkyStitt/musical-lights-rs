@@ -14,6 +14,7 @@ on:
       - 'validation/install_tools.py'
       - 'validation/tooling/**'
       - '.github/workflows/firmware.yml'
+      - '.github/actions/setup-xtensa/**'
       - '**/.cargo/**'
       - '**/rust-toolchain*'
       - 'musical-feather-m0/**'
@@ -100,9 +101,6 @@ jobs:
     permissions:
       contents: read
     runs-on: ski-kvm-musical-linux
-    env:
-      ESP_TOOLCHAIN_VERSION: '1.98.1.0'
-      ESP_TOOLCHAIN_TARGET: esp32
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.esp_matrix) }}
@@ -115,36 +113,12 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ${{ matrix.directory }}/target
-          key: esp-v3-k3s-${{ matrix.package }}-${{ runner.os }}-${{ runner.arch }}-esp-${{ env.ESP_TOOLCHAIN_VERSION }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.directory)) }}-${{ hashFiles('musical-lights-core/src/**/*.rs', 'musical-lights-core/Cargo.toml', format('{0}/src/**/*.rs', matrix.directory), format('{0}/Cargo.toml', matrix.directory), format('{0}/build.rs', matrix.directory), '**/.cargo/**', '**/rust-toolchain*') }}
+          key: esp-v3-k3s-${{ matrix.package }}-${{ runner.os }}-${{ runner.arch }}-esp-1.98.1.0-${{ hashFiles(format('{0}/Cargo.lock', matrix.directory)) }}-${{ hashFiles('musical-lights-core/src/**/*.rs', 'musical-lights-core/Cargo.toml', format('{0}/src/**/*.rs', matrix.directory), format('{0}/Cargo.toml', matrix.directory), format('{0}/build.rs', matrix.directory), '**/.cargo/**', '**/rust-toolchain*') }}
           restore-keys: |
-            esp-v3-k3s-${{ matrix.package }}-${{ runner.os }}-${{ runner.arch }}-esp-${{ env.ESP_TOOLCHAIN_VERSION }}-${{ hashFiles(format('{0}/Cargo.lock', matrix.directory)) }}-
-      - uses: actions/setup-python@v7.0.0
+            esp-v3-k3s-${{ matrix.package }}-${{ runner.os }}-${{ runner.arch }}-esp-1.98.1.0-${{ hashFiles(format('{0}/Cargo.lock', matrix.directory)) }}-
+      - uses: ./.github/actions/setup-xtensa
         with:
-          python-version: '3.14.7'
-      - run: python3 validation/install_tools.py rust
-      - name: Install host Rust and linker
-        run: |
-          rustup toolchain install nightly-2026-09-10 --profile minimal --component rust-src,rustfmt,clippy
-      - name: Cache pinned ESP installers
-        id: esp-tools
-        uses: actions/cache@v6.1.0
-        with:
-          path: .tools
-          key: esp-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('validation/install_tools.py') }}
-      - run: python3 validation/install_tools.py esp
-        if: steps.esp-tools.outputs.cache-hit != 'true'
-      - name: Cache installed Xtensa toolchain
-        uses: actions/cache@v6.1.0
-        with:
-          path: ${{ env.RUSTUP_HOME }}/toolchains/esp-${{ env.ESP_TOOLCHAIN_VERSION }}
-          key: esp-toolchain-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.ESP_TOOLCHAIN_VERSION }}-${{ env.ESP_TOOLCHAIN_TARGET }}-${{ hashFiles('validation/install_tools.py') }}
-      - name: Prepare exact Xtensa toolchain and exports
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          .tools/bin/espup install --skip-version-parse \
-            --toolchain-version "$ESP_TOOLCHAIN_VERSION" --name "esp-$ESP_TOOLCHAIN_VERSION" \
-            --targets "$ESP_TOOLCHAIN_TARGET" --export-file "$RUNNER_TEMP/export-esp.sh"
+          github-token: ${{ github.token }}
       - name: Validate firmware
         run: |
           . "$RUNNER_TEMP/export-esp.sh"

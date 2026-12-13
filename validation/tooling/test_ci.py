@@ -422,6 +422,10 @@ class ChangeTests(unittest.TestCase):
                 (["tools/firmware/provision.py"], (True, False, False, False)),
                 (["musical-stm32/src/main.rs"], (True, True, False, False)),
                 (
+                    [".github/actions/setup-xtensa/action.yml"],
+                    (True, False, True, False),
+                ),
+                (
                     ["musical-recognition-worker/src/lib.rs"],
                     (False, False, False, True),
                 ),

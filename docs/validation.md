@@ -252,8 +252,10 @@ remain separated by site, demos, ESP installers and the pinned actionlint checke
 reference downloads and npm downloads are also cached. ESP jobs cache the
 installed Xtensa toolchain by platform, exact version, target and installer
 recipe. The pinned installer reuses that toolchain and regenerates its exports
-in each job. Missing caches take the normal pinned installation/build path.
-Test failures are never retried or ignored.
+in each job. When the toolchain recipe changes on `main`, the cache-only
+`Warm Xtensa CI cache` workflow seeds the shared cache. Dispatch that workflow
+on `main` to rebuild a cache that GitHub has evicted. Missing caches take the
+normal pinned installation/build path. Test failures are never retried or ignored.
 Closed same-repository PRs remove only their `refs/pull/<number>/merge` caches.
 They do not remove default-branch caches.
 

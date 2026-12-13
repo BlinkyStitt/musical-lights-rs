@@ -1,0 +1,28 @@
+name: Warm Xtensa CI cache
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/actions/setup-xtensa/action.yml'
+      - '.github/workflows/warm-xtensa.yml'
+      - 'validation/install_tools.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: xtensa-cache-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  warm:
+    name: Warm pinned Xtensa toolchain
+    if: github.ref == 'refs/heads/main'
+    runs-on: ski-kvm-musical-linux
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify the exact event revision
+        run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: ./.github/actions/setup-xtensa
+        with:
+          github-token: ${{ github.token }}
