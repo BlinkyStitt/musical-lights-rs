@@ -801,18 +801,30 @@ for (const path of ['/', '/advanced/']) {
         await clickControlAtHitPoint(page, page.locator('.rotate-display'));
         await expect(page.locator('.audio-card')).toHaveAttribute('data-display-rotation', String(turn));
         await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
-        await help.scrollIntoViewIfNeeded();
-        // Native scrolling already established stable layout. Focus the original
-        // accessible help target and read its text and bounds in the same task.
-        const state = await help.evaluate(node => {
-          node.focus();
+        const state = await help.evaluate(async node => {
+          node.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+          node.focus({ preventScroll: true });
+          const modal = node.closest('dialog');
+          if (!modal) throw new Error('Activation help requires its original Settings dialog');
+          const nextFrame = () => new Promise(requestAnimationFrame);
+          const bounds = () => [modal.getBoundingClientRect(), node.getBoundingClientRect()];
+          const deadline = performance.now() + 5000;
+          await nextFrame();
+          let before = bounds();
+          for (;;) {
+            await nextFrame();
+            const after = bounds();
+            if (after.every((rect, i) => ['x', 'y', 'width', 'height'].every(key => rect[key] === before[i][key]))) break;
+            if (performance.now() >= deadline) throw new Error('Activation help geometry did not stabilize');
+            before = after;
+          }
+          const [dialog] = before;
           const helps = document.querySelectorAll('.control-help'), dialogs = document.querySelectorAll('.fullscreen-settings');
-          if (helps.length !== 1 || dialogs.length !== 1 || dialogs[0] !== node.closest('dialog')) {
+          if (helps.length !== 1 || dialogs.length !== 1 || dialogs[0] !== modal || node.closest('dialog') !== modal) {
             throw new Error('Activation help requires one popup in its original Settings dialog');
           }
           const help = helps[0], popup = help.getBoundingClientRect();
           const body = document.querySelector('.fullscreen-settings-body').getBoundingClientRect();
-          const dialog = dialogs[0].getBoundingClientRect();
           return { focused: document.activeElement === node, text: help.textContent,
             inside: popup.left >= body.left && popup.right <= body.right
               && popup.top >= body.top && popup.bottom <= body.bottom,
@@ -821,8 +833,7 @@ for (const path of ['/', '/advanced/']) {
         expect(state.focused).toBe(true);
         expect(state.text).toContain('calibration is optional');
         expect(state.inside, `activation help stays inside the rotated Settings body at turn ${turn}`).toBe(true);
-        // The native help scroll already checked stable layout. Capture the
-        // same modal pixels without a second locator scroll/stability cycle.
+        // Capture the modal pixels from the stable bounds above.
         await page.screenshot({ clip: state.clip, path: info.outputPath(`activation-help-turn-${turn}.png`) });
         await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
       }
