@@ -9,6 +9,19 @@ async function tapControlAtHitPoint(page, control) {
   await page.touchscreen.tap(point.x, point.y);
 }
 
+// Keep the original locators' unique-control requirement in a batched read.
+function activationSettingsState(floor) {
+  const one = selector => {
+    const nodes = document.querySelectorAll(selector);
+    if (nodes.length !== 1) throw new Error(`Activation settings require exactly one ${selector}`);
+    return nodes[0];
+  };
+  return { floor: floor.value, mode: one('.visual-gain-mode').value,
+    gain: one('.manual-visual-gain').value, gate: one('.microphone-gate').checked,
+    notice: one('.gate-reset-notice').textContent.trim(),
+    session: one('.audio-card').hasAttribute('data-audio-session') };
+}
+
 test.describe('compact mobile controls', () => {
   test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
   for (const path of ['/', '/advanced/']) {
@@ -233,7 +246,9 @@ for (const path of ['/', '/advanced/']) for (const reducedMotion of ['reduce', '
       // Read focus, help visibility, native switch state and outline together.
       await expect.poll(() => motion.evaluateAll(nodes => {
         if (nodes.length !== 1) return { switches: nodes.length };
-        const [n] = nodes, help = document.querySelector('.control-help'), r = help.getBoundingClientRect();
+        const helps = document.querySelectorAll('.control-help');
+        if (helps.length !== 1) return { helpPopups: helps.length };
+        const [n] = nodes, help = helps[0], r = help.getBoundingClientRect();
         return { switches: 1, focused: document.activeElement === n, checked: n.checked,
           visible: r.width > 0 && r.height > 0 && getComputedStyle(help).visibility === 'visible',
           outlined: getComputedStyle(n).outlineStyle !== 'none' };
@@ -244,7 +259,9 @@ for (const path of ['/', '/advanced/']) for (const reducedMotion of ['reduce', '
       const help = page.getByRole('button', { name: 'Phone motion', exact: true });
       await help.focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Space');
       await expect.poll(() => page.locator('.fullscreen-settings').evaluate((n, turn) => {
-        const r = n.getBoundingClientRect(), help = n.querySelector('.control-help'), h = help.getBoundingClientRect();
+        const helps = document.querySelectorAll('.control-help');
+        if (helps.length !== 1 || !n.contains(helps[0])) return { helpPopups: helps.length };
+        const r = n.getBoundingClientRect(), help = helps[0], h = help.getBoundingClientRect();
         return { half: [r.bottom <= innerHeight / 2, r.left >= innerWidth / 2, r.top >= innerHeight / 2, r.right <= innerWidth / 2][turn],
           visible: h.width > 0 && h.height > 0 && getComputedStyle(help).visibility === 'visible',
           checked: n.querySelector('.motion-button').checked };
@@ -736,11 +753,10 @@ for (const path of ['/', '/advanced/']) {
     await page.goto(origin + path); await physicsReady(page);
     await normalView(page);
     await page.getByText('Audio response & readouts', { exact: true }).click();
-    await expect.poll(() => page.evaluate(() => ({
-      reset: document.querySelector('.gate-reset-notice').textContent.includes('disabled / 0.1 sones'),
-      mode: document.querySelector('.visual-gain-mode').value,
-      gain: document.querySelector('.manual-visual-gain').value,
-    }))).toEqual({ reset: true, mode: '3', gain: '2' });
+    const floor = page.getByLabel('Activation floor (sones)', { exact: true });
+    await expect.poll(() => floor.evaluate(activationSettingsState)).toMatchObject({
+      notice: expect.stringContaining('disabled / 0.1 sones'), mode: '3', gain: '2',
+    });
     const help = page.getByRole('button', { name: 'Activation floor help', exact: true });
     await help.focus(); await expect(page.locator('.control-help')).toContainText('does not remove fans');
     await page.keyboard.press('Escape'); await expect(page.locator('.control-help')).not.toBeVisible();
@@ -750,7 +766,6 @@ for (const path of ['/', '/advanced/']) {
     await page.evaluate(() => { window.floorIdentity = document.querySelector('.microphone-floor'); });
     await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Fullscreen', exact: true }));
     await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
-    const floor = page.getByLabel('Activation floor (sones)', { exact: true });
     await floor.fill('.00001'); await floor.press('Tab');
     await expect(floor).toHaveValue('0.00001');
     expect(await floor.evaluate(n => n === window.floorIdentity && !!n.closest('dialog') && n.getBoundingClientRect().height >= 44)).toBe(true);
@@ -791,9 +806,13 @@ for (const path of ['/', '/advanced/']) {
         // accessible help target and read its text and bounds in the same task.
         const state = await help.evaluate(node => {
           node.focus();
-          const help = document.querySelector('.control-help'), popup = help.getBoundingClientRect();
+          const helps = document.querySelectorAll('.control-help'), dialogs = document.querySelectorAll('.fullscreen-settings');
+          if (helps.length !== 1 || dialogs.length !== 1 || dialogs[0] !== node.closest('dialog')) {
+            throw new Error('Activation help requires one popup in its original Settings dialog');
+          }
+          const help = helps[0], popup = help.getBoundingClientRect();
           const body = document.querySelector('.fullscreen-settings-body').getBoundingClientRect();
-          const dialog = node.closest('dialog').getBoundingClientRect();
+          const dialog = dialogs[0].getBoundingClientRect();
           return { focused: document.activeElement === node, text: help.textContent,
             inside: popup.left >= body.left && popup.right <= body.right
               && popup.top >= body.top && popup.bottom <= body.bottom,
@@ -810,13 +829,7 @@ for (const path of ['/', '/advanced/']) {
     }
     await page.reload(); await physicsReady(page); await normalView(page);
     await page.getByText('Audio response & readouts', { exact: true }).click();
-    await expect.poll(() => page.evaluate(() => ({
-      floor: document.querySelector('.microphone-floor').value,
-      mode: document.querySelector('.visual-gain-mode').value,
-      gain: document.querySelector('.manual-visual-gain').value,
-      gate: document.querySelector('.microphone-gate').checked,
-      notice: document.querySelector('.gate-reset-notice').textContent.trim(),
-      session: document.querySelector('.audio-card').hasAttribute('data-audio-session'),
-    }))).toEqual({ floor: '0.00001', mode: '3', gain: '2', gate: false, notice: '', session: false });
+    await expect.poll(() => floor.evaluate(activationSettingsState))
+      .toEqual({ floor: '0.00001', mode: '3', gain: '2', gate: false, notice: '', session: false });
   });
 }
