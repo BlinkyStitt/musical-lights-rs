@@ -8,6 +8,8 @@ test.describe('compact mobile controls', () => {
   test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
   for (const path of ['/', '/advanced/']) {
     test(`compact toolbar toggles show pressed state and preserve native controls on ${path}`, async ({ page }, info) => {
+      // These native interaction sequences can take longer in software-rendered CI.
+      test.setTimeout(60000);
       await page.setViewportSize({ width: 393, height: 852 });
       await page.addInitScript(() => {
         window.compactCaptures = 0;
@@ -586,6 +588,8 @@ test('Escape cancels a typed slider value before it closes fullscreen Settings',
 
 for (const path of ['/', '/advanced/']) {
   test(`ball controls apply live, persist and reuse scene resources on ${path}`, async ({ page }) => {
+    // These native interaction sequences can take longer in software-rendered CI.
+    test.setTimeout(60000);
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await syntheticAudio(page);
     await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: false }); });

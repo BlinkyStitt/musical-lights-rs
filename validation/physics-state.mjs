@@ -44,6 +44,7 @@ export async function physicsReady(page) {
   page.on('pageerror', collectError);
   try {
     await page.waitForFunction(() => new Promise(resolve => {
+      const deadline = performance.now() + 5000;
       let received;
       const sample = () => {
         const view = document.querySelector('#dancinglights')?.physics;
@@ -55,10 +56,12 @@ export async function physicsReady(page) {
             resolve(true); return;
           }
         }
-        requestAnimationFrame(sample);
+        // The worker can advance while the software renderer delays animation frames.
+        if (performance.now() < deadline) setTimeout(sample, 50);
+        else resolve(false);
       };
       sample();
-    }), null, { timeout: 5000 });
+    }), null, { timeout: 5000, polling: 50 });
   } catch (error) {
     const state = await page.evaluate(() => {
       const view = document.querySelector('#dancinglights')?.physics;
