@@ -736,9 +736,11 @@ for (const path of ['/', '/advanced/']) {
     await page.goto(origin + path); await physicsReady(page);
     await normalView(page);
     await page.getByText('Audio response & readouts', { exact: true }).click();
-    await expect(page.locator('.gate-reset-notice')).toContainText('disabled / 0.1 sones');
-    await expect(page.locator('.visual-gain-mode')).toHaveValue('3');
-    await expect(page.locator('.manual-visual-gain')).toHaveValue('2');
+    await expect.poll(() => page.evaluate(() => ({
+      reset: document.querySelector('.gate-reset-notice').textContent.includes('disabled / 0.1 sones'),
+      mode: document.querySelector('.visual-gain-mode').value,
+      gain: document.querySelector('.manual-visual-gain').value,
+    }))).toEqual({ reset: true, mode: '3', gain: '2' });
     const help = page.getByRole('button', { name: 'Activation floor help', exact: true });
     await help.focus(); await expect(page.locator('.control-help')).toContainText('does not remove fans');
     await page.keyboard.press('Escape'); await expect(page.locator('.control-help')).not.toBeVisible();
@@ -746,8 +748,8 @@ for (const path of ['/', '/advanced/']) {
     await expect(page.locator('.control-help')).toContainText('calibration is optional');
     await page.keyboard.press('Escape');
     await page.evaluate(() => { window.floorIdentity = document.querySelector('.microphone-floor'); });
-    await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Fullscreen', exact: true }));
+    await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
     const floor = page.getByLabel('Activation floor (sones)', { exact: true });
     await floor.fill('.00001'); await floor.press('Tab');
     await expect(floor).toHaveValue('0.00001');
@@ -778,31 +780,43 @@ for (const path of ['/', '/advanced/']) {
     await expect(page.getByRole('button', { name: 'Close settings', exact: true })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath('activation-floor-settings.png') });
     await page.evaluate(() => { document.querySelector('#dancinglights').physics.renderer.render = window.activationRender; });
-    await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+    await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
     if (path === '/advanced/') {
       for (const turn of [1, 2, 3]) {
         await clickControlAtHitPoint(page, page.locator('.rotate-display'));
         await expect(page.locator('.audio-card')).toHaveAttribute('data-display-rotation', String(turn));
         await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
-        await help.scrollIntoViewIfNeeded(); await help.focus();
-        await expect(page.locator('.control-help')).toContainText('calibration is optional');
-        expect(await page.evaluate(() => {
-          const popup = document.querySelector('.control-help').getBoundingClientRect();
+        await help.scrollIntoViewIfNeeded();
+        // Native scrolling already established stable layout. Focus the original
+        // accessible help target and read its text and bounds in the same task.
+        const state = await help.evaluate(node => {
+          node.focus();
+          const help = document.querySelector('.control-help'), popup = help.getBoundingClientRect();
           const body = document.querySelector('.fullscreen-settings-body').getBoundingClientRect();
-          return popup.left >= body.left && popup.right <= body.right
-            && popup.top >= body.top && popup.bottom <= body.bottom;
-        }), `activation help stays inside the rotated Settings body at turn ${turn}`).toBe(true);
-        await page.locator('.fullscreen-settings').screenshot({ path: info.outputPath(`activation-help-turn-${turn}.png`) });
+          const dialog = node.closest('dialog').getBoundingClientRect();
+          return { focused: document.activeElement === node, text: help.textContent,
+            inside: popup.left >= body.left && popup.right <= body.right
+              && popup.top >= body.top && popup.bottom <= body.bottom,
+            clip: { x: dialog.x, y: dialog.y, width: dialog.width, height: dialog.height } };
+        });
+        expect(state.focused).toBe(true);
+        expect(state.text).toContain('calibration is optional');
+        expect(state.inside, `activation help stays inside the rotated Settings body at turn ${turn}`).toBe(true);
+        // The native help scroll already checked stable layout. Capture the
+        // same modal pixels without a second locator scroll/stability cycle.
+        await page.screenshot({ clip: state.clip, path: info.outputPath(`activation-help-turn-${turn}.png`) });
         await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
       }
     }
     await page.reload(); await physicsReady(page); await normalView(page);
     await page.getByText('Audio response & readouts', { exact: true }).click();
-    await expect(floor).toHaveValue('0.00001');
-    await expect(page.locator('.visual-gain-mode')).toHaveValue('3');
-    await expect(page.locator('.manual-visual-gain')).toHaveValue('2');
-    await expect(page.locator('.microphone-gate')).not.toBeChecked();
-    await expect(page.locator('.gate-reset-notice')).toBeEmpty();
-    await expect(page.locator('.audio-card')).not.toHaveAttribute('data-audio-session');
+    await expect.poll(() => page.evaluate(() => ({
+      floor: document.querySelector('.microphone-floor').value,
+      mode: document.querySelector('.visual-gain-mode').value,
+      gain: document.querySelector('.manual-visual-gain').value,
+      gate: document.querySelector('.microphone-gate').checked,
+      notice: document.querySelector('.gate-reset-notice').textContent.trim(),
+      session: document.querySelector('.audio-card').hasAttribute('data-audio-session'),
+    }))).toEqual({ floor: '0.00001', mode: '3', gain: '2', gate: false, notice: '', session: false });
   });
 }

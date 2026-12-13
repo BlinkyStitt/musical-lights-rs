@@ -1029,6 +1029,10 @@ The fallback-font toolbar matrix resolves stable, enabled hit points before
 native touchscreen input. Fullscreen switch-help checks use the same hit-point
 helper for native hover and read related focus, visibility and switch state in
 one observation. Native keyboard input and fullscreen assertions remain separate.
+Activation-help checks reuse the modal bounds after the native help scroll for
+clipped screenshots. They retain each image and all reload/persistence checks.
+The idle-contact lighting check returns the scene to the viewport after editing
+lower controls, because offscreen rendering intentionally stops.
 
 The rotation matrix also resolves help-text touch targets in one browser call
 before sending native touchscreen input. It checks the text's stable bounds,
