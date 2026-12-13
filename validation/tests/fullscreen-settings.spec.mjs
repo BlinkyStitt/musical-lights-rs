@@ -1,8 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { clickControlAtHitPoint } from '../control-input.mjs';
+import { clickControlAtHitPoint, controlHitPoint } from '../control-input.mjs';
 import { expectToolbarFits } from '../fullscreen-toolbar.mjs';
 import { normalView, physicsReady, scrollingIntersections, syntheticAudio } from '../physics-state.mjs';
 const origin = 'http://127.0.0.1:8101';
+
+async function tapControlAtHitPoint(page, control) {
+  const point = await controlHitPoint(control);
+  await page.touchscreen.tap(point.x, point.y);
+}
 
 test.describe('compact mobile controls', () => {
   test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
@@ -216,27 +221,34 @@ for (const path of ['/', '/advanced/']) for (const reducedMotion of ['reduce', '
         return n.displayQuarterTurn === turn && Math.abs(r.width - innerWidth) < 1 && Math.abs(r.height - innerHeight) < 1;
       }, turn)).toBe(true);
       const motion = page.getByRole('checkbox', { name: 'Phone motion', exact: true });
-      await motion.hover();
+      // Keep a real hover over a stable, enabled hit target. The shared helper
+      // resolves scrolling and geometry together before native pointer input.
+      const point = await controlHitPoint(motion);
+      await page.mouse.move(point.x, point.y);
       await expect(page.locator('.control-help')).toContainText('Phone motion lets measured tilt');
       await page.mouse.move(0, 0);
       await expect(page.locator('.control-help')).toBeHidden();
       // The single toolbar control receives focus without enabling sensors.
       await page.locator('.rotate-display').focus(); await page.keyboard.press('Tab');
-      await expect(motion).toBeFocused();
-      await expect(page.locator('.control-help')).toBeVisible();
-      await expect(motion).not.toBeChecked();
-      expect(await motion.evaluate(n => getComputedStyle(n).outlineStyle)).not.toBe('none');
+      // Read focus, help visibility, native switch state and outline together.
+      await expect.poll(() => motion.evaluateAll(nodes => {
+        if (nodes.length !== 1) return { switches: nodes.length };
+        const [n] = nodes, help = document.querySelector('.control-help'), r = help.getBoundingClientRect();
+        return { switches: 1, focused: document.activeElement === n, checked: n.checked,
+          visible: r.width > 0 && r.height > 0 && getComputedStyle(help).visibility === 'visible',
+          outlined: getComputedStyle(n).outlineStyle !== 'none' };
+      })).toEqual({ switches: 1, focused: true, checked: false, visible: true, outlined: true });
       await expect(page.locator('.rotate-display')).toHaveAccessibleName(`Rotate view clockwise, current rotation ${turn * 90} degrees`);
       await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
       await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
       const help = page.getByRole('button', { name: 'Phone motion', exact: true });
       await help.focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Space');
-      await expect(page.locator('.control-help')).toBeVisible();
-      await expect(motion).not.toBeChecked();
-      expect(await page.locator('.fullscreen-settings').evaluate((n, turn) => {
-        const r = n.getBoundingClientRect();
-        return [r.bottom <= innerHeight / 2, r.left >= innerWidth / 2, r.top >= innerHeight / 2, r.right <= innerWidth / 2][turn];
-      }, turn)).toBe(true);
+      await expect.poll(() => page.locator('.fullscreen-settings').evaluate((n, turn) => {
+        const r = n.getBoundingClientRect(), help = n.querySelector('.control-help'), h = help.getBoundingClientRect();
+        return { half: [r.bottom <= innerHeight / 2, r.left >= innerWidth / 2, r.top >= innerHeight / 2, r.right <= innerWidth / 2][turn],
+          visible: h.width > 0 && h.height > 0 && getComputedStyle(help).visibility === 'visible',
+          checked: n.querySelector('.motion-button').checked };
+      }, turn)).toEqual({ half: true, visible: true, checked: false });
       await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
       await clickControlAtHitPoint(page, page.locator('.rotate-display'));
     }
@@ -409,13 +421,13 @@ for (const path of ['/', '/advanced/']) {
               notice: fits(notice) && rects.every(r => separate(r, notice)),
             };
           })).toEqual({ overflow: false, controls: true, separate: true, textFits: true, listeningLeft: true, notice: true });
-          await page.getByRole('button', { name: 'Settings', exact: true }).tap();
-          await page.getByRole('button', { name: 'Close settings', exact: true }).tap();
-          await page.locator('.rotate-display').tap();
+          await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
+          await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
+          await tapControlAtHitPoint(page, page.locator('.rotate-display'));
           await expect(page.locator('.rotate-display')).toHaveAccessibleName(`Rotate view clockwise, current rotation ${((turn + 1) % 4) * 90} degrees`);
         }
       }
-      await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).tap();
+      await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Exit fullscreen', exact: true }));
       await expect(page.locator('.audio-card')).not.toHaveAttribute('data-expanded', '');
     } finally { await context.close(); }
   });

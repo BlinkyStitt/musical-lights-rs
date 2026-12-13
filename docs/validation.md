@@ -180,8 +180,12 @@ Website validation builds physics, the worklet and Leptos once. The build job
 runs the offline harness and records the complete browser test inventory. Three
 self-hosted K3s jobs download the same compiled bundle. The planner balances
 estimated test duration across jobs and keeps each project's spec files intact.
-It assigns the longest files first, using mean test durations from the 18 browser
-reports in [K3s run 45740634329](https://github.com/BlinkyStitt/musical-lights-rs/actions/runs/45740634329).
+It assigns the longest files first, using mean test durations from the complete
+three-group reports in [run 49051777959](https://github.com/BlinkyStitt/musical-lights-rs/actions/runs/49051777959).
+The optional `_group_overhead_ms` entry in `validation/browser-case-ms.json`
+reserves time for work after a group's tests. Software-2 includes the 206 seconds
+measured for its software tilt collector in that run. The planner balances the
+combined estimate while keeping each project's spec files intact.
 New project and file pairs use a 7,500 ms estimate per test.
 Each job retains the serial startup and crash checks, one worker, and zero retries.
 The final job compares all three reports with the inventory. Missing, duplicate,
@@ -1020,6 +1024,11 @@ The transition from stopped Listening to the Video editor also uses native
 stability synchronization while the surrounding layout settles. The input
 regression covers a moving, offscreen target that settles before native input;
 fast-path stability failures include both measured rectangles and scroll offset.
+
+The fallback-font toolbar matrix resolves stable, enabled hit points before
+native touchscreen input. Fullscreen switch-help checks use the same hit-point
+helper for native hover and read related focus, visibility and switch state in
+one observation. Native keyboard input and fullscreen assertions remain separate.
 
 The rotation matrix also resolves help-text touch targets in one browser call
 before sending native touchscreen input. It checks the text's stable bounds,

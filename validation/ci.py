@@ -201,7 +201,10 @@ def browser_groups(report, case_ms=None):
         weighted.append((-duration * len(cases), project, filename))
 
     groups = {group["name"]: [] for group in BROWSER_GROUPS}
-    loads = dict.fromkeys(groups, 0)
+    # Include work that runs serially after a group's browser tests. Otherwise
+    # equal test totals leave the software tilt collector on the critical path.
+    overhead = case_ms.get("_group_overhead_ms", {})
+    loads = {name: overhead.get(name, 0) for name in groups}
     for weight, project, filename in sorted(weighted):
         name = min(loads, key=loads.__getitem__)
         groups[name].extend(sorted(files[project, filename]))
