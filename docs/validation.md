@@ -147,7 +147,7 @@ changing runner networking. Missing browser downloads or artifact uploads still
 fail the job and the validated-site/Pages barrier.
 
 The `gpu-runner-network.yml` check makes an HTTPS GET for the checkout archive
-on the Intel GPU runner pool. It has no remote actions,
+on the NVIDIA-only GPU runner pool. It has no remote actions,
 checkout or package installation: the runner's
 [initialization downloads remote actions before steps execute](https://github.com/actions/runner/blob/v2.338.1/src/Runner.Worker/JobExtension.cs).
 This observes a transfer without depending on checkout. The inline Python
@@ -285,7 +285,10 @@ GPU and no published branch. After the site is built,
 `just validate-gpu` runs the renderer and pixel checks in Chromium on a verified
 hardware WebGL2 renderer. It fails if the browser selects software rendering.
 GitHub runs the complete software browser suite and one hardware GPU job for
-each fresh website validation. The shared runner uses Intel or NVIDIA.
+each fresh website validation. The Musical Lights runner pool accepts only
+qualified NVIDIA nodes.
+Chromium startup also rejects non-NVIDIA renderers in CI. Local hardware
+validation still accepts the host GPU.
 The hardware GPU job must pass before the website barrier can succeed or its
 artifact can be reused. `python3 validation/validate.py browser`
 remains available to run the full software browser suite locally.
