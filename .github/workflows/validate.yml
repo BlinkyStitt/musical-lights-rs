@@ -347,6 +347,7 @@ jobs:
     if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-gpu-blink-any-small
     env:
+      MUSICAL_LIGHTS_GPU_VENDOR: nvidia
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.ci/gpu-browsers
     concurrency:
       group: site-gpu-${{ github.ref }}

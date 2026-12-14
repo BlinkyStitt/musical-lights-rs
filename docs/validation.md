@@ -147,7 +147,7 @@ changing runner networking. Missing browser downloads or artifact uploads still
 fail the job and the validated-site/Pages barrier.
 
 The `gpu-runner-network.yml` check makes an HTTPS GET for the checkout archive
-on the Intel GPU runner pool. It has no remote actions,
+on the NVIDIA-only GPU runner pool. It has no remote actions,
 checkout or package installation: the runner's
 [initialization downloads remote actions before steps execute](https://github.com/actions/runner/blob/v2.338.1/src/Runner.Worker/JobExtension.cs).
 This observes a transfer without depending on checkout. The inline Python
@@ -180,8 +180,12 @@ Website validation builds physics, the worklet and Leptos once. The build job
 runs the offline harness and records the complete browser test inventory. Three
 self-hosted K3s jobs download the same compiled bundle. The planner balances
 estimated test duration across jobs and keeps each project's spec files intact.
-It assigns the longest files first, using mean test durations from the 18 browser
-reports in [K3s run 45740634329](https://github.com/BlinkyStitt/musical-lights-rs/actions/runs/45740634329).
+It assigns the longest files first, using mean test durations from the complete
+three-group reports in [run 49051777959](https://github.com/BlinkyStitt/musical-lights-rs/actions/runs/49051777959).
+The optional `_group_overhead_ms` entry in `validation/browser-case-ms.json`
+reserves time for work after a group's tests. Software-2 includes the 206 seconds
+measured for its software tilt collector in that run. The planner balances the
+combined estimate while keeping each project's spec files intact.
 New project and file pairs use a 7,500 ms estimate per test.
 Each job retains the serial startup and crash checks, one worker, and zero retries.
 The final job compares all three reports with the inventory. Missing, duplicate,
@@ -281,7 +285,10 @@ GPU and no published branch. After the site is built,
 `just validate-gpu` runs the renderer and pixel checks in Chromium on a verified
 hardware WebGL2 renderer. It fails if the browser selects software rendering.
 GitHub runs the complete software browser suite and one hardware GPU job for
-each fresh website validation. The shared runner uses Intel or NVIDIA.
+each fresh website validation. The Musical Lights runner pool accepts only
+qualified NVIDIA nodes.
+Chromium startup also rejects non-NVIDIA renderers in CI. Local hardware
+validation still accepts the host GPU.
 The hardware GPU job must pass before the website barrier can succeed or its
 artifact can be reused. `python3 validation/validate.py browser`
 remains available to run the full software browser suite locally.
@@ -1020,6 +1027,15 @@ The transition from stopped Listening to the Video editor also uses native
 stability synchronization while the surrounding layout settles. The input
 regression covers a moving, offscreen target that settles before native input;
 fast-path stability failures include both measured rectangles and scroll offset.
+
+The fallback-font toolbar matrix resolves stable, enabled hit points before
+native touchscreen input. Fullscreen switch-help checks use the same hit-point
+helper for native hover and read related focus, visibility and switch state in
+one observation. Native keyboard input and fullscreen assertions remain separate.
+Activation-help checks reuse the modal bounds after the native help scroll for
+clipped screenshots. They retain each image and all reload/persistence checks.
+The idle-contact lighting check returns the scene to the viewport after editing
+lower controls, because offscreen rendering intentionally stops.
 
 The rotation matrix also resolves help-text touch targets in one browser call
 before sending native touchscreen input. It checks the text's stable bounds,

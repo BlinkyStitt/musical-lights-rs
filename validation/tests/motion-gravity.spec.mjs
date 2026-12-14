@@ -1,3 +1,4 @@
+import { clickControlAtHitPoint } from '../control-input.mjs';
 import { test, expect } from '@playwright/test';
 import { closeFullscreenSettings, openFullscreenSettings, normalView, physicsReady, physicsState, syntheticAudio } from '../physics-state.mjs';
 
@@ -145,33 +146,37 @@ for (const path of ['/', '/advanced/']) {
     const motion = page.getByRole('checkbox', { name: 'Phone motion', exact: true });
     const status = page.locator('.motion-status');
     const rotate = page.locator('.rotate-display');
-    await openFullscreenSettings(page); await motion.check();
+    const setChecked = async (control, checked) => {
+      if (await control.isChecked() !== checked) await clickControlAtHitPoint(page, control);
+      await expect(control).toBeChecked({ checked });
+    };
+    await openFullscreenSettings(page); await setChecked(motion, true);
     await expect(status).toHaveAttribute('data-state', 'requesting');
     await expect(motion).toBeEnabled();
-    await closeFullscreenSettings(page); await rotate.click();
+    await closeFullscreenSettings(page); await clickControlAtHitPoint(page, rotate);
     await page.evaluate(() => resolveMotion.splice(0).forEach(resolve => resolve('denied')));
     await expect(status).toHaveAttribute('data-state', 'denied');
     await expect(status).toContainText('Allow Motion & Orientation for this site');
     await expect(rotate).toHaveAccessibleName('Rotate view clockwise, current rotation 90 degrees');
-    await openFullscreenSettings(page); await motion.check();
+    await openFullscreenSettings(page); await setChecked(motion, true);
     await expect(status).toHaveAttribute('data-state', 'requesting');
     // Listening can stop while motion permission is pending, then motion can
     // stop too. A late grant must not attach sensor listeners.
-    await page.getByRole('checkbox', { name: 'Listening', exact: true }).uncheck();
+    await setChecked(page.getByRole('checkbox', { name: 'Listening', exact: true }), false);
     await expect(page.locator('.audio-card')).toHaveAttribute('data-audio-state', 'stopped');
-    await motion.uncheck();
+    await setChecked(motion, false);
     await page.evaluate(() => resolveMotion.splice(0).forEach(resolve => resolve('granted')));
     await expect(status).toHaveAttribute('data-state', 'off');
-    await closeFullscreenSettings(page); await rotate.click();
+    await closeFullscreenSettings(page); await clickControlAtHitPoint(page, rotate);
     const emit = () => page.evaluate(() => window.dispatchEvent(Object.assign(new Event('devicemotion'), {
       acceleration: { x: 3, y: -4, z: 7 }, accelerationIncludingGravity: { x: 3, y: 5.81, z: 9 },
     })));
     await emit();
     expect(await page.evaluate(() => document.querySelector('#dancinglights').physics.motion.readings.motionEvents)).toBe(0);
-    await openFullscreenSettings(page); await motion.check();
+    await openFullscreenSettings(page); await setChecked(motion, true);
     await page.evaluate(() => resolveMotion.splice(0).forEach(resolve => resolve('granted')));
     await expect(status).toHaveAttribute('data-state', 'waiting');
-    await closeFullscreenSettings(page); await rotate.click(); await emit();
+    await closeFullscreenSettings(page); await clickControlAtHitPoint(page, rotate); await emit();
     await expect(status).toHaveAttribute('data-state', 'active');
     for (const hidden of [true, false]) {
       await page.evaluate(hidden => {
@@ -181,16 +186,16 @@ for (const path of ['/', '/advanced/']) {
       }, hidden);
       await expect(rotate).toHaveAccessibleName('Rotate view clockwise, current rotation 270 degrees');
     }
-    await emit(); await rotate.click();
+    await emit(); await clickControlAtHitPoint(page, rotate);
     await expect(rotate).toHaveAccessibleName('Rotate view clockwise, current rotation 0 degrees');
     await expect(status).toHaveAttribute('data-state', 'active');
-    await openFullscreenSettings(page); await motion.uncheck();
+    await openFullscreenSettings(page); await setChecked(motion, false);
     await emit();
     expect(await page.evaluate(() => {
       const v = document.querySelector('#dancinglights').physics;
       return [...v.input.slice(24, 27), ...v.input.slice(34, 38)];
     })).toEqual([0, 0, 0, 0, 0, 0, 0]);
-    await motion.check(); await expect(status).toHaveAttribute('data-state', 'requesting');
+    await setChecked(motion, true); await expect(status).toHaveAttribute('data-state', 'requesting');
     await page.evaluate(() => {
       window.oldMotion = document.querySelector('#dancinglights').physics.motion;
       document.querySelector('nav a[href="/about"]').click();
