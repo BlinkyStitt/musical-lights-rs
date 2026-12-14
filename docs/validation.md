@@ -268,6 +268,16 @@ normal pinned installation/build path; test failures are never retried or ignore
 Closed same-repository PRs remove only their `refs/pull/<number>/merge` caches.
 They do not remove default-branch caches.
 
+The website build caches the Rust registry and each package target directory
+separately. Each archive retains the pinned toolchain, lockfile and source keys.
+This avoids one failed large transfer discarding every package's reusable build
+outputs. Main warms the complete validation build outputs in an independent
+workflow. Validation and release-only builds use separate cache profiles, so a
+release-only entry cannot hide missing Clippy outputs behind an exact cache hit.
+The warmer checks its exact event revision and does not gate Pages. Verify the
+restore logs and archive sizes; a lookup hit alone does not prove that a cache
+was restored.
+
 Temporary build and Pages artifacts last one day. Fully validated bundles last
 seven days, successful browser reports two days, and failed reports seven days.
 Website browser groups use the official Playwright 1.65.1 Noble image, pinned
@@ -275,8 +285,36 @@ by manifest digest in the workflow, with the matching locked SDK. Its bundled
 browsers and system libraries avoid per-run OS dependency installation. Keep the
 SDK and image versions synchronized when updating them. The groups retain every
 scheduled test and the final complete-coverage barrier. The GPU runners read
-the matching browser binaries from a verified archive. The stability workflow
-uses the image pinned by the source of the validated site.
+the matching browser binaries from a verified archive. The durable copy is a
+content-addressed CI prerelease in this repository. It has no automatic expiry
+and does not become the latest application release. Its tag includes the pinned
+image digest and the complete archive digest. `validation/browser-archive.json`
+locks the image, platform, complete SHA256 and size, and four part digests and
+sizes. Packaging normalizes entry order, timestamps, ownership and gzip headers.
+
+An exact-SHA256 Actions cache fronts the durable archive. The preparation job
+seeds it before GPU assignment. GPU jobs verify the cached digest before
+extraction. A verified hit skips downloads. After eviction, jobs fetch the four
+durable release parts in parallel, verify each part and the complete archive,
+and restore the cache. Public downloads receive no GitHub token. Network errors
+or mismatched release bytes fail validation. Cache step success alone is not a
+verified hit; use the digest log and actual restore time.
+
+The main-only `gpu-browser-archive.yml` workflow packages the locked bytes,
+uploads a draft release, verifies all six asset sizes and server digests, then
+publishes a non-latest prerelease. It reads the manifest and all four parts back
+through public URLs before seeding the default-branch cache. It never overwrites
+an existing asset. New browser pins can use four temporary run artifacts until
+the main publisher creates their durable archive. These artifacts are bootstrap
+transport, not durable storage. The publisher checks its repository, main ref,
+exact event revision and unchanged tracked source before writing.
+
+To update Playwright, change the SDK lock and both workflow image pins together.
+In the new pinned Linux x64 image, run
+`python3 validation/browser_archive.py package --update-lock --image <immutable-image>`
+from the repository root. Review and commit the resulting archive lock. Ordinary
+packaging must reproduce it exactly; it cannot silently replace expected digests.
+The stability workflow uses the image pinned by the validated site source.
 
 On macOS, the native crash guard reads each new browser IPS report. Actual crashes
 and unreadable reports fail validation. Apple marks nonfatal diagnostic snapshots
