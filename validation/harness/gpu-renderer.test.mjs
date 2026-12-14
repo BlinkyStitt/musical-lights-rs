@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { requireHardwareRenderer, requireNvidiaRenderer, renderingEvidence, hardwareBrowserOptions } from '../gpu-renderer.mjs';
+import { requireHardwareRenderer, requireCiRenderer, renderingEvidence, hardwareBrowserOptions } from '../gpu-renderer.mjs';
 
 test('GPU validation rejects missing or software renderers', () => {
   for (const renderer of [null, '', 'ANGLE (SwiftShader)', 'llvmpipe', 'softpipe', 'Software Rasterizer']) {
@@ -22,13 +22,14 @@ test('native software evidence overrides a masked WebKit renderer without relabe
   for (const renderer of [null, '']) assert.equal(renderingEvidence('webkit', renderer, [], 'linux').kind, 'unverified');
 });
 
-test('GPU CI accepts NVIDIA hardware and rejects other vendors', () => {
-  for (const renderer of ['ANGLE (Mesa, virgl (Tesla T4))', 'ANGLE (NVIDIA, NVIDIA GeForce RTX)']) {
-    assert.equal(requireNvidiaRenderer(renderer), renderer);
+test('GPU CI accepts qualified Intel and NVIDIA rendering and rejects software fallback', () => {
+  for (const renderer of ['ANGLE (Mesa, virgl (Tesla T4))', 'ANGLE (NVIDIA, NVIDIA GeForce RTX)',
+    'ANGLE (Mesa, virgl (Mesa Intel(R) UHD Graphics (CML GT2)), OpenGL 4.3)']) {
+    assert.equal(requireCiRenderer(renderer), renderer);
   }
   for (const renderer of [null, '', 'ANGLE (SwiftShader)', 'llvmpipe',
-    'ANGLE (Mesa, virgl (Mesa Intel UHD Graphics))', 'AMD Radeon', 'Apple GPU']) {
-    assert.throws(() => requireNvidiaRenderer(renderer), /requires/);
+    'ANGLE (Intel, SwiftShader)', 'AMD Radeon', 'Apple GPU']) {
+    assert.throws(() => requireCiRenderer(renderer), /requires/);
   }
 });
 

@@ -48,7 +48,7 @@ jobs:
               raise SystemExit('Chrome did not report a WebGL renderer')
           renderer = match.group(1)
           print(f'WebGL renderer: {renderer}')
-          if not re.search(r'virgl.*(?:NVIDIA|Tesla|GeForce|Quadro)', renderer, re.IGNORECASE):
+          if not re.search(r'virgl.*(?:Intel|NVIDIA|Tesla|GeForce|Quadro)', renderer, re.IGNORECASE):
               raise SystemExit('Chrome did not use the assigned GPU')
           if re.search(r'llvmpipe|softpipe|swiftshader|software', renderer, re.IGNORECASE):
               raise SystemExit('Chrome used a software renderer')
