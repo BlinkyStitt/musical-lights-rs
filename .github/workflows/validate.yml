@@ -230,6 +230,9 @@ jobs:
     needs: [plan, web]
     if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-kvm-musical-linux
+    env:
+      # Leave CPU time for audio and physics within the two-CPU runner quota.
+      LP_NUM_THREADS: '1'
     container:
       image: &playwright_image mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --init --ipc=host --user 1002:1002
