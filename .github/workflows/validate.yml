@@ -334,7 +334,9 @@ jobs:
           for browser in "${browsers[@]}"; do
             test -f "$browser/INSTALLATION_COMPLETE"
           done
-          tar -czf "$bundle" "${browsers[@]}"
+          # Filesystem traversal order must not change the cache key across hosts.
+          LC_ALL=C tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+            -czf "$bundle" "${browsers[@]}"
           echo "archive_sha=$(sha256sum "$bundle" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
           # Let download-artifact fetch four equally sized parts in parallel.
           split -n 4 -d "$bundle" "$GITHUB_WORKSPACE/gpu-browser-part-"

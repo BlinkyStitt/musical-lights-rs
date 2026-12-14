@@ -262,7 +262,8 @@ browsers and system libraries avoid per-run OS dependency installation. Keep the
 SDK and image versions synchronized when updating them. The groups retain every
 scheduled test and the final complete-coverage barrier. The GPU runners read
 the matching browser binaries from a verified archive. The packaging job seeds an
-exact-SHA256 Actions cache before GPU assignment. It also runs on main to seed a
+exact-SHA256 Actions cache before GPU assignment. Archive entry order, timestamps
+and ownership are normalized so the same pinned files keep the same cache key. It also runs on main to seed a
 cache that later PRs can read. GPU jobs verify the cached archive against the
 current pinned-image producer's SHA256 before extraction. A verified hit skips
 artifact download. A miss or corrupt cache downloads the four archive parts in
