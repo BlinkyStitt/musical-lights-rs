@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -164,13 +165,133 @@ class BrowserArchiveTests(unittest.TestCase):
                     archive.subprocess, "run", return_value=Mock(returncode=0)
                 ),
                 patch.object(
-                    archive, "gh", return_value={"draft": False, "assets": []}
+                    archive, "gh", return_value={"id": 42, "draft": False, "assets": []}
                 ) as gh,
                 self.assertRaisesRegex(ValueError, "incomplete"),
             ):
                 archive.publish(self.data, root)
             self.assertEqual(gh.call_count, 1)
             self.assertEqual(gh.call_args.args[0][0], "api")
+
+    def test_api_arrays_are_decoded_for_draft_lookup(self):
+        result = Mock(returncode=0, stdout="[]", stderr="")
+        with patch.object(archive.subprocess, "run", return_value=result):
+            self.assertEqual(archive.gh(["api", "releases"], "gh"), [])
+
+    def test_draft_lookup_scans_all_pages_without_a_published_tag(self):
+        draft = {
+            "id": 42,
+            "tag_name": archive.tag(self.data),
+            "draft": True,
+            "assets": [],
+        }
+        with patch.object(archive, "gh", side_effect=[None, [{}] * 100, [draft]]) as gh:
+            self.assertEqual(archive.find_release(self.data, "gh"), draft)
+            self.assertIn("page=2", gh.call_args.args[0][1])
+        with (
+            patch.object(archive, "gh", side_effect=[None, [draft, draft]]),
+            self.assertRaises(ValueError),
+        ):
+            archive.find_release(self.data, "gh")
+
+    def test_new_and_resumed_drafts_use_numeric_release_ids(self):
+        for resume in (False, True):
+            with (
+                self.subTest(resume=resume),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                root = Path(directory)
+                folder = root / ".ci/gpu-browser-archive"
+                folder.mkdir(parents=True)
+                (folder / archive.ARCHIVE).write_bytes(b"".join(self.blocks.values()))
+                for name, block in self.blocks.items():
+                    (root / name).write_bytes(block)
+                release: dict[str, Any] = {
+                    "id": 42,
+                    "tag_name": archive.tag(self.data),
+                    "draft": True,
+                    "assets": [],
+                }
+                files = {
+                    record["name"]: record
+                    for _, record in archive.expected_files(self.data, root)
+                }
+                commands = []
+
+                def gh(
+                    args,
+                    executable,
+                    allow_missing=False,
+                    commands=commands,
+                    release=release,
+                    resume=resume,
+                    files=files,
+                ):
+                    commands.append(args)
+                    if args[0] == "api":
+                        if "/tags/" in args[1]:
+                            return None
+                        if "?per_page=" in args[1]:
+                            return [release] if resume else []
+                        if args[1:3] == ["--method", "POST"]:
+                            body = json.loads(Path(args[-1]).read_text())
+                            self.assertTrue(body["draft"])
+                            self.assertTrue(body["prerelease"])
+                            self.assertEqual(body["make_latest"], "false")
+                            self.assertEqual(body["target_commitish"], "a" * 40)
+                            return release
+                        self.assertTrue(args[1].endswith("/releases/42"))
+                        return release
+                    if args[1] == "upload":
+                        name = Path(args[3]).name
+                        record = files[name]
+                        release["assets"].append(
+                            {
+                                "name": name,
+                                "state": "uploaded",
+                                "size": record["size"],
+                                "digest": "sha256:" + record["sha256"],
+                            }
+                        )
+                    elif args[1] == "edit":
+                        self.assertEqual(len(release["assets"]), 6)
+                        release["draft"] = False
+                    else:
+                        self.fail(f"Unexpected publication command: {args[:2]}")
+
+                def response(url):
+                    name = url.rsplit("/", 1)[1]
+                    return io.BytesIO(
+                        archive.encode(self.data)
+                        if name == archive.INDEX
+                        else self.blocks[name]
+                    )
+
+                with (
+                    patch.dict(
+                        os.environ,
+                        GITHUB_REPOSITORY=archive.REPOSITORY,
+                        GITHUB_REF="refs/heads/main",
+                        GITHUB_SHA="a" * 40,
+                    ),
+                    patch.object(
+                        archive.subprocess, "check_output", return_value="a" * 40
+                    ),
+                    patch.object(
+                        archive.subprocess, "run", return_value=Mock(returncode=0)
+                    ),
+                    patch.object(archive, "gh", side_effect=gh),
+                    patch.object(archive, "public_open", side_effect=response),
+                ):
+                    archive.publish(self.data, root)
+                self.assertFalse(release["draft"])
+                self.assertEqual(
+                    sum(a[0:3] == ["api", "--method", "POST"] for a in commands),
+                    0 if resume else 1,
+                )
+                self.assertEqual(
+                    sum(a[0] == "api" and "/tags/" in a[1] for a in commands), 1
+                )
 
     def test_existing_asset_mismatch_fails_verification(self):
         record = self.data["archive"]

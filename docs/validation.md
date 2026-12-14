@@ -309,8 +309,10 @@ The main-only `gpu-browser-archive.yml` workflow packages the locked bytes,
 uploads a draft release, verifies all six asset sizes and server digests, then
 publishes a non-latest prerelease. It reads the manifest and all four parts back
 through public URLs before seeding the default-branch cache. It never overwrites
-an existing asset. New browser pins can use four temporary run artifacts until
-the main publisher creates their durable archive. These artifacts are bootstrap
+an existing asset. Draft lookup uses authenticated release metadata and numeric
+release IDs because a draft might not have a published tag. New browser pins can
+use four temporary run artifacts until the main publisher creates their durable
+archive. These artifacts are bootstrap
 transport, not durable storage. The publisher checks its repository, main ref,
 exact event revision and unchanged tracked source before writing.
 
