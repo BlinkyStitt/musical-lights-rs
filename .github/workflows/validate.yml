@@ -220,9 +220,9 @@ jobs:
     name: Browser (${{ matrix.name }})
     needs: [plan, web]
     if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
-    runs-on: ski-kvm-musical-linux
+    runs-on: ski-kvm-musical-browser-four-cpu
     env:
-      # Leave CPU time for audio and physics within the two-CPU runner quota.
+      # Leave CPU time for audio and physics while WebKit renders in software.
       LP_NUM_THREADS: '1'
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
@@ -263,6 +263,8 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/report.json
           DEBUG: pw:browser
         run: |
+          node -e 'console.log("Available parallelism:", require("node:os").availableParallelism())'
+          if [[ -r /sys/fs/cgroup/cpu.max ]]; then cat /sys/fs/cgroup/cpu.max; fi
           python3 validation/ci.py browser-list .ci/site/inventory.json "$BROWSER_GROUP" .ci/browser-tests.txt
           cd validation
           read -r -a projects <<< "$PROJECTS"
