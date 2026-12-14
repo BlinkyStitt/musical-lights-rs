@@ -1,0 +1,40 @@
+name: Set up pinned Xtensa toolchain
+description: Restore the exact Xtensa toolchain or install it and regenerate its exports.
+inputs:
+  github-token:
+    description: Token for the existing pinned Espressif release installer.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7.0.0
+      with:
+        python-version: '3.14.7'
+    - run: python3 validation/install_tools.py rust
+      shell: bash
+    - name: Install host Rust and linker
+      shell: bash
+      run: |
+        rustup toolchain install nightly-2026-09-10 --profile minimal --component rust-src,rustfmt,clippy
+    - name: Cache pinned ESP installers
+      id: esp-tools
+      uses: actions/cache@v6.1.0
+      with:
+        path: .tools
+        key: esp-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('validation/install_tools.py') }}
+    - run: python3 validation/install_tools.py esp
+      shell: bash
+      if: steps.esp-tools.outputs.cache-hit != 'true'
+    - name: Cache installed Xtensa toolchain
+      uses: actions/cache@v6.1.0
+      with:
+        path: ${{ env.RUSTUP_HOME }}/toolchains/esp-1.98.1.0
+        key: esp-toolchain-v1-${{ runner.os }}-${{ runner.arch }}-1.98.1.0-esp32-${{ hashFiles('validation/install_tools.py', '.github/actions/setup-xtensa/action.yml') }}
+    - name: Prepare exact Xtensa toolchain and exports
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        .tools/bin/espup install --skip-version-parse \
+          --toolchain-version 1.98.1.0 --name esp-1.98.1.0 \
+          --targets esp32 --export-file "$RUNNER_TEMP/export-esp.sh"

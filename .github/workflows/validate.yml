@@ -220,7 +220,10 @@ jobs:
     name: Browser (${{ matrix.name }})
     needs: [plan, web]
     if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
-    runs-on: ski-kvm-musical-linux
+    runs-on: ski-kvm-musical-browser-four-cpu
+    env:
+      # The four-CPU job has room for two Mesa threads alongside audio and physics.
+      LP_NUM_THREADS: '2'
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --init --ipc=host --user 1002:1002
@@ -260,6 +263,8 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/report.json
           DEBUG: pw:browser
         run: |
+          node -e 'console.log("Available parallelism:", require("node:os").availableParallelism())'
+          if [[ -r /sys/fs/cgroup/cpu.max ]]; then cat /sys/fs/cgroup/cpu.max; fi
           python3 validation/ci.py browser-list .ci/site/inventory.json "$BROWSER_GROUP" .ci/browser-tests.txt
           cd validation
           read -r -a projects <<< "$PROJECTS"
@@ -394,6 +399,7 @@ jobs:
     if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-gpu-blink-any-small
     env:
+      MUSICAL_LIGHTS_GPU_VENDOR: nvidia
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.ci/gpu-browsers
     concurrency:
       group: site-gpu-${{ github.ref }}

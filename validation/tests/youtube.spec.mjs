@@ -534,10 +534,16 @@ for (const path of ['/', '/advanced/']) for (const reducedMotion of ['reduce', '
   test(`native fullscreen rotation preserves video on ${path} (${reducedMotion})`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion });
     await setup(page, path, true, true); await load(page);
-    const video = page.frameLocator('.youtube-frame iframe').locator('video');
     await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Fullscreen', exact: true }));
     await expect(page.locator('.audio-card')).toHaveAttribute('data-audio-state', 'playing');
     await page.frameLocator('.youtube-frame iframe').getByRole('button', { name: 'Play test video', exact: true }).click();
+    // Keep the original video and sample its clocks in the same frame.
+    const frame = page.frames().find(candidate => candidate.url().startsWith('https://www.youtube-nocookie.com/'));
+    expect(frame).toBeTruthy();
+    expect(await frame.evaluate(() => {
+      window.nativeRotationVideo = document.querySelector('video');
+      return nativeRotationVideo instanceof HTMLVideoElement;
+    })).toBe(true);
     await page.evaluate(() => {
       const v = document.querySelector('#dancinglights').physics;
       window.nativeVideoIdentity = { player: videoPlayer, frame: videoPlayer.frame, worker: v.worker,
@@ -548,9 +554,12 @@ for (const path of ['/', '/advanced/']) for (const reducedMotion of ['reduce', '
       await openFullscreenSettings(page); await closeFullscreenSettings(page);
       await clickControlAtHitPoint(page, page.locator('.rotate-display'));
       await expect(page.locator('.rotate-display')).toHaveAccessibleName(`Rotate view clockwise, current rotation ${((turn + 1) % 4) * 90} degrees`);
-      const before = await video.evaluate(v => ({ time: v.currentTime, frames: videoFrames }));
-      await expect.poll(() => video.evaluate((v, before) => !v.paused && !v.error
-        && v.currentTime > before.time + .1 && videoFrames > before.frames + 2, before)).toBe(true);
+      const before = await frame.evaluate(() => ({ time: nativeRotationVideo.currentTime, frames: videoFrames }));
+      await frame.waitForFunction(before => {
+        const video = nativeRotationVideo;
+        return video === document.querySelector('video') && !video.paused && !video.error
+          && video.currentTime > before.time + .1 && videoFrames > before.frames + 2;
+      }, before, { timeout: 5000 });
       expect(await page.evaluate(() => {
         const v = document.querySelector('#dancinglights').physics, old = nativeVideoIdentity;
         return videoPlayer === old.player && videoPlayer.frame === old.frame && !old.player.destroyed

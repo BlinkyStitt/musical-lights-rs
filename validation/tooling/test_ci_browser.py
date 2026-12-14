@@ -157,6 +157,7 @@ class RunnerPlacementTests(unittest.TestCase):
         workflows = Path(__file__).resolve().parents[2] / ".github/workflows"
         validation = (workflows / "validate.yml").read_text()
         self.assertEqual(validation.count("runs-on: ski-gpu-blink-any-small"), 1)
+        self.assertIn("MUSICAL_LIGHTS_GPU_VENDOR: nvidia", validation)
         self.assertNotIn("matrix.shard", validation)
         self.assertNotIn("gpu-network:", validation)
         self.assertEqual(

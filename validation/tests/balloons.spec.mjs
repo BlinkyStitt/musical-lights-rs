@@ -14,6 +14,10 @@ test.beforeEach(async ({ page }) => {
 test('idle contacts fill ball colors without inventing audio attacks', async ({ page }) => {
   await page.goto(url); await physicsReady(page);
   await page.locator('.depth-slider').fill('48'); await page.locator('.depth-slider').dispatchEvent('input');
+  // Editing the lower controls scrolls the scene offscreen, where rendering
+  // intentionally stops. Observe rendered contact edges with the scene visible.
+  await page.locator('#dancinglights').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => document.querySelector('#dancinglights').physics.sceneVisible)).toBe(true);
   const evidence = await page.evaluate(() => new Promise(resolve => {
     const v = document.querySelector('#dancinglights').physics;
     const initial = Array.from(v.pigments), tick = v.current[2];

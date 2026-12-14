@@ -49,6 +49,13 @@ off). The validation gate requires the GPU job and all three measured cases
 to pass against the same verified build. The ordinary browser inventory excludes
 the long GPU-only cases.
 One worker, zero retries and serial startup/crash checks remain in both configs.
+Linux software browser jobs also set `LP_NUM_THREADS=1`. Mesa's default uses
+the visible core count, which can exceed the guest's two-CPU quota. One
+llvmpipe rendering thread leaves CPU time for audio and physics. This changes
+the CI driver thread pool; it does not change application rendering, scene
+settings, test coverage or timing limits. See the
+[Mesa setting](https://docs.mesa3d.org/envvars.html#envvar-LP_NUM_THREADS).
+
 Each routine case uses the `standard` profile: 15 seconds of warmup followed by
 120 seconds of measurement. The shared timing contract controls the collector,
 deadline, report metadata and numeric gate. At least 119,000 ms of submitted
@@ -88,7 +95,7 @@ validation or browser cleanup fails. Each cost,
 fullscreen and latency command also retains a separate native process log before,
 every ten seconds during, and after execution, including command failures.
 
-GPU reports upload on success and failure. One job on either qualified GPU
+GPU reports upload on success and failure. One NVIDIA-only CI job
 runs the hardware browser cases one at a time. It also runs
 `just validate-active-gap` and `just validate-tilt` if the compiled site verified,
 even if a browser case failed.
@@ -111,6 +118,9 @@ remain reported, bounded to debt/age below 100 ms and frame intervals below
 boundary is included; missing recovery coverage fails. This changes transition
 acceptance, not application speed or steady-state capture limits.
 Both paths retain live-audio, error and discarded-time checks.
+Linux WebKit launches use one llvmpipe thread, including the software backend
+inside GPU collectors. This leaves CPU time for audio and physics under the
+two-CPU runner quota. Chromium keeps its hardware launch options.
 Linux WebKit classification includes native software-renderer thread evidence;
 its masked `Apple GPU` string alone does not establish hardware rendering. Any failure
 blocks the existing validated-site/Pages barrier.
@@ -147,7 +157,7 @@ changing runner networking. Missing browser downloads or artifact uploads still
 fail the job and the validated-site/Pages barrier.
 
 The `gpu-runner-network.yml` check makes an HTTPS GET for the checkout archive
-on the Intel GPU runner pool. It has no remote actions,
+on the NVIDIA-only GPU runner pool. It has no remote actions,
 checkout or package installation: the runner's
 [initialization downloads remote actions before steps execute](https://github.com/actions/runner/blob/v2.338.1/src/Runner.Worker/JobExtension.cs).
 This observes a transfer without depending on checkout. The inline Python
@@ -180,8 +190,12 @@ Website validation builds physics, the worklet and Leptos once. The build job
 runs the offline harness and records the complete browser test inventory. Three
 self-hosted K3s jobs download the same compiled bundle. The planner balances
 estimated test duration across jobs and keeps each project's spec files intact.
-It assigns the longest files first, using mean test durations from the 18 browser
-reports in [K3s run 45740634329](https://github.com/BlinkyStitt/musical-lights-rs/actions/runs/45740634329).
+It assigns the longest files first, using mean test durations from the complete
+three-group reports in [run 49051777959](https://github.com/BlinkyStitt/musical-lights-rs/actions/runs/49051777959).
+The optional `_group_overhead_ms` entry in `validation/browser-case-ms.json`
+reserves time for work after a group's tests. Software-2 includes the 206 seconds
+measured for its software tilt collector in that run. The planner balances the
+combined estimate while keeping each project's spec files intact.
 New project and file pairs use a 7,500 ms estimate per test.
 Each job retains the serial startup and crash checks, one worker, and zero retries.
 The final job compares all three reports with the inventory. Missing, duplicate,
@@ -249,8 +263,13 @@ JavaScript/test-only commits do not create new copies of identical Rust caches.
 Restores prefer matching lockfiles, then the same platform and pinned toolchain.
 Cargo rebuilds changed inputs and keeps locked dependency checks. Tool caches
 remain separated by site, demos, ESP installers and the pinned actionlint checker. Locked Python
-reference downloads and npm downloads are also cached. Missing caches take the
-normal pinned installation/build path; test failures are never retried or ignored.
+reference downloads and npm downloads are also cached. ESP jobs cache the
+installed Xtensa toolchain by platform, exact version, target and installer
+recipe. The pinned installer reuses that toolchain and regenerates its exports
+in each job. When the toolchain recipe changes on `main`, the cache-only
+`Warm Xtensa CI cache` workflow seeds the shared cache. Dispatch that workflow
+on `main` to rebuild a cache that GitHub has evicted. Missing caches take the
+normal pinned installation/build path. Test failures are never retried or ignored.
 Closed same-repository PRs remove only their `refs/pull/<number>/merge` caches.
 They do not remove default-branch caches.
 
@@ -319,7 +338,10 @@ GPU and no published branch. After the site is built,
 `just validate-gpu` runs the renderer and pixel checks in Chromium on a verified
 hardware WebGL2 renderer. It fails if the browser selects software rendering.
 GitHub runs the complete software browser suite and one hardware GPU job for
-each fresh website validation. The shared runner uses Intel or NVIDIA.
+each fresh website validation. The Musical Lights runner pool accepts only
+qualified NVIDIA nodes.
+Chromium startup also rejects non-NVIDIA renderers in CI. Local hardware
+validation still accepts the host GPU.
 The hardware GPU job must pass before the website barrier can succeed or its
 artifact can be reused. `python3 validation/validate.py browser`
 remains available to run the full software browser suite locally.
@@ -1058,6 +1080,15 @@ The transition from stopped Listening to the Video editor also uses native
 stability synchronization while the surrounding layout settles. The input
 regression covers a moving, offscreen target that settles before native input;
 fast-path stability failures include both measured rectangles and scroll offset.
+
+The fallback-font toolbar matrix resolves stable, enabled hit points before
+native touchscreen input. Fullscreen switch-help checks use the same hit-point
+helper for native hover and read related focus, visibility and switch state in
+one observation. Native keyboard input and fullscreen assertions remain separate.
+Activation-help checks reuse the modal bounds after the native help scroll for
+clipped screenshots. They retain each image and all reload/persistence checks.
+The idle-contact lighting check returns the scene to the viewport after editing
+lower controls, because offscreen rendering intentionally stops.
 
 The rotation matrix also resolves help-text touch targets in one browser call
 before sending native touchscreen input. It checks the text's stable bounds,

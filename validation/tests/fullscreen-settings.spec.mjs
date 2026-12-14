@@ -1,8 +1,26 @@
 import { test, expect } from '@playwright/test';
-import { clickControlAtHitPoint } from '../control-input.mjs';
+import { clickControlAtHitPoint, controlHitPoint } from '../control-input.mjs';
 import { expectToolbarFits } from '../fullscreen-toolbar.mjs';
 import { normalView, physicsReady, scrollingIntersections, syntheticAudio } from '../physics-state.mjs';
 const origin = 'http://127.0.0.1:8101';
+
+async function tapControlAtHitPoint(page, control) {
+  const point = await controlHitPoint(control);
+  await page.touchscreen.tap(point.x, point.y);
+}
+
+// Keep the original locators' unique-control requirement in a batched read.
+function activationSettingsState(floor) {
+  const one = selector => {
+    const nodes = document.querySelectorAll(selector);
+    if (nodes.length !== 1) throw new Error(`Activation settings require exactly one ${selector}`);
+    return nodes[0];
+  };
+  return { floor: floor.value, mode: one('.visual-gain-mode').value,
+    gain: one('.manual-visual-gain').value, gate: one('.microphone-gate').checked,
+    notice: one('.gate-reset-notice').textContent.trim(),
+    session: one('.audio-card').hasAttribute('data-audio-session') };
+}
 
 test.describe('compact mobile controls', () => {
   test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
@@ -139,9 +157,10 @@ for (const path of ['/', '/advanced/']) {
       }
       expect(covered.equals(uncovered), 'bottom-half pixels remain visible through the modal backdrop').toBe(true);
       const selectors = ['.listening-toggle', '.identify-song', '.motion-button', '.scroll-lights', '.camera-rotation', '.camera-zoom', '.camera-x', '.camera-y', '.depth-slider', '.ball-count', '.small-ball', '.big-ball', '.display-controls > summary'];
-      // Observe each control after its real scroll, in one browser call. Keep
-      // visibility and modal ownership checks for every original selector.
-      for (const [selector, ratio] of Object.entries(await scrollingIntersections(page, selectors))) {
+      // Verify each control with IntersectionObserver. A single scroll can
+      // reveal several controls, so avoid waiting for a frame per control.
+      const visible = await scrollingIntersections(page, selectors, { checkVisibleTogether: true });
+      for (const [selector, ratio] of Object.entries(visible)) {
         expect(ratio, `${selector} intersects the viewport`).toBeGreaterThan(0);
       }
       if (!await page.locator('.audio-tuning').evaluate(n => n.closest('details').open)) await page.getByText('Audio response & readouts', { exact: true }).click();
@@ -162,7 +181,6 @@ for (const path of ['/', '/advanced/']) {
         return { same: v.worker === modalIdentity.worker && v.renderer === modalIdentity.renderer && document.querySelector('.camera-zoom') === modalIdentity.zoom && card.querySelector('.listening-toggle') === modalIdentity.controls,
           scroll: card.scrollTop, requests: micRequests, geometry: { x: box.x, y: box.y, width: box.width, height: box.height, enclosure: v.input[32] } };
       })).toEqual({ same: true, scroll: 0, requests: 1, geometry: before });
-      await page.screenshot({ path: info.outputPath(`modal-${viewport.width}.png`) });
       await page.keyboard.press('Escape');
       await expect(dialog).not.toBeVisible();
       await expect(page.locator('.audio-card')).toHaveAttribute('data-expanded', '');
@@ -216,27 +234,38 @@ for (const path of ['/', '/advanced/']) for (const reducedMotion of ['reduce', '
         return n.displayQuarterTurn === turn && Math.abs(r.width - innerWidth) < 1 && Math.abs(r.height - innerHeight) < 1;
       }, turn)).toBe(true);
       const motion = page.getByRole('checkbox', { name: 'Phone motion', exact: true });
-      await motion.hover();
+      // Keep a real hover over a stable, enabled hit target. The shared helper
+      // resolves scrolling and geometry together before native pointer input.
+      const point = await controlHitPoint(motion);
+      await page.mouse.move(point.x, point.y);
       await expect(page.locator('.control-help')).toContainText('Phone motion lets measured tilt');
       await page.mouse.move(0, 0);
       await expect(page.locator('.control-help')).toBeHidden();
       // The single toolbar control receives focus without enabling sensors.
       await page.locator('.rotate-display').focus(); await page.keyboard.press('Tab');
-      await expect(motion).toBeFocused();
-      await expect(page.locator('.control-help')).toBeVisible();
-      await expect(motion).not.toBeChecked();
-      expect(await motion.evaluate(n => getComputedStyle(n).outlineStyle)).not.toBe('none');
+      // Read focus, help visibility, native switch state and outline together.
+      await expect.poll(() => motion.evaluateAll(nodes => {
+        if (nodes.length !== 1) return { switches: nodes.length };
+        const helps = document.querySelectorAll('.control-help');
+        if (helps.length !== 1) return { helpPopups: helps.length };
+        const [n] = nodes, help = helps[0], r = help.getBoundingClientRect();
+        return { switches: 1, focused: document.activeElement === n, checked: n.checked,
+          visible: r.width > 0 && r.height > 0 && getComputedStyle(help).visibility === 'visible',
+          outlined: getComputedStyle(n).outlineStyle !== 'none' };
+      })).toEqual({ switches: 1, focused: true, checked: false, visible: true, outlined: true });
       await expect(page.locator('.rotate-display')).toHaveAccessibleName(`Rotate view clockwise, current rotation ${turn * 90} degrees`);
       await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
       await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
       const help = page.getByRole('button', { name: 'Phone motion', exact: true });
       await help.focus(); await page.keyboard.press('Enter'); await page.keyboard.press('Space');
-      await expect(page.locator('.control-help')).toBeVisible();
-      await expect(motion).not.toBeChecked();
-      expect(await page.locator('.fullscreen-settings').evaluate((n, turn) => {
-        const r = n.getBoundingClientRect();
-        return [r.bottom <= innerHeight / 2, r.left >= innerWidth / 2, r.top >= innerHeight / 2, r.right <= innerWidth / 2][turn];
-      }, turn)).toBe(true);
+      await expect.poll(() => page.locator('.fullscreen-settings').evaluate((n, turn) => {
+        const helps = document.querySelectorAll('.control-help');
+        if (helps.length !== 1 || !n.contains(helps[0])) return { helpPopups: helps.length };
+        const r = n.getBoundingClientRect(), help = helps[0], h = help.getBoundingClientRect();
+        return { half: [r.bottom <= innerHeight / 2, r.left >= innerWidth / 2, r.top >= innerHeight / 2, r.right <= innerWidth / 2][turn],
+          visible: h.width > 0 && h.height > 0 && getComputedStyle(help).visibility === 'visible',
+          checked: n.querySelector('.motion-button').checked };
+      }, turn)).toEqual({ half: true, visible: true, checked: false });
       await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
       await clickControlAtHitPoint(page, page.locator('.rotate-display'));
     }
@@ -409,13 +438,13 @@ for (const path of ['/', '/advanced/']) {
               notice: fits(notice) && rects.every(r => separate(r, notice)),
             };
           })).toEqual({ overflow: false, controls: true, separate: true, textFits: true, listeningLeft: true, notice: true });
-          await page.getByRole('button', { name: 'Settings', exact: true }).tap();
-          await page.getByRole('button', { name: 'Close settings', exact: true }).tap();
-          await page.locator('.rotate-display').tap();
+          await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
+          await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
+          await tapControlAtHitPoint(page, page.locator('.rotate-display'));
           await expect(page.locator('.rotate-display')).toHaveAccessibleName(`Rotate view clockwise, current rotation ${((turn + 1) % 4) * 90} degrees`);
         }
       }
-      await page.getByRole('button', { name: 'Exit fullscreen', exact: true }).tap();
+      await tapControlAtHitPoint(page, page.getByRole('button', { name: 'Exit fullscreen', exact: true }));
       await expect(page.locator('.audio-card')).not.toHaveAttribute('data-expanded', '');
     } finally { await context.close(); }
   });
@@ -594,6 +623,9 @@ for (const path of ['/', '/advanced/']) {
     await syntheticAudio(page);
     await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: false }); });
     await page.goto(origin + path); await physicsReady(page); await normalView(page);
+    // The worker can advance before the renderer registers the first scene draw.
+    await expect.poll(() => page.evaluate(() =>
+      document.querySelector('#dancinglights').physics.renderer.info.memory.geometries)).toBe(5);
     await page.evaluate(() => {
       const v = document.querySelector('#dancinglights').physics;
       window.ballScene = { balls: v.balls, bars: v.bars, canvas: v.canvas, worker: v.worker, geometries: v.renderer.info.memory.geometries };
@@ -724,9 +756,10 @@ for (const path of ['/', '/advanced/']) {
     await page.goto(origin + path); await physicsReady(page);
     await normalView(page);
     await page.getByText('Audio response & readouts', { exact: true }).click();
-    await expect(page.locator('.gate-reset-notice')).toContainText('disabled / 0.1 sones');
-    await expect(page.locator('.visual-gain-mode')).toHaveValue('3');
-    await expect(page.locator('.manual-visual-gain')).toHaveValue('2');
+    const floor = page.getByLabel('Activation floor (sones)', { exact: true });
+    await expect.poll(() => floor.evaluate(activationSettingsState)).toMatchObject({
+      notice: expect.stringContaining('disabled / 0.1 sones'), mode: '3', gain: '2',
+    });
     const help = page.getByRole('button', { name: 'Activation floor help', exact: true });
     await help.focus(); await expect(page.locator('.control-help')).toContainText('does not remove fans');
     await page.keyboard.press('Escape'); await expect(page.locator('.control-help')).not.toBeVisible();
@@ -734,9 +767,8 @@ for (const path of ['/', '/advanced/']) {
     await expect(page.locator('.control-help')).toContainText('calibration is optional');
     await page.keyboard.press('Escape');
     await page.evaluate(() => { window.floorIdentity = document.querySelector('.microphone-floor'); });
-    await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    const floor = page.getByLabel('Activation floor (sones)', { exact: true });
+    await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Fullscreen', exact: true }));
+    await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
     await floor.fill('.00001'); await floor.press('Tab');
     await expect(floor).toHaveValue('0.00001');
     expect(await floor.evaluate(n => n === window.floorIdentity && !!n.closest('dialog') && n.getBoundingClientRect().height >= 44)).toBe(true);
@@ -766,31 +798,52 @@ for (const path of ['/', '/advanced/']) {
     await expect(page.getByRole('button', { name: 'Close settings', exact: true })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath('activation-floor-settings.png') });
     await page.evaluate(() => { document.querySelector('#dancinglights').physics.renderer.render = window.activationRender; });
-    await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+    await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
     if (path === '/advanced/') {
       for (const turn of [1, 2, 3]) {
         await clickControlAtHitPoint(page, page.locator('.rotate-display'));
         await expect(page.locator('.audio-card')).toHaveAttribute('data-display-rotation', String(turn));
         await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
-        await help.scrollIntoViewIfNeeded(); await help.focus();
-        await expect(page.locator('.control-help')).toContainText('calibration is optional');
-        expect(await page.evaluate(() => {
-          const popup = document.querySelector('.control-help').getBoundingClientRect();
+        const state = await help.evaluate(async node => {
+          node.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+          node.focus({ preventScroll: true });
+          const modal = node.closest('dialog');
+          if (!modal) throw new Error('Activation help requires its original Settings dialog');
+          const nextFrame = () => new Promise(requestAnimationFrame);
+          const bounds = () => [modal.getBoundingClientRect(), node.getBoundingClientRect()];
+          const deadline = performance.now() + 5000;
+          await nextFrame();
+          let before = bounds();
+          for (;;) {
+            await nextFrame();
+            const after = bounds();
+            if (after.every((rect, i) => ['x', 'y', 'width', 'height'].every(key => rect[key] === before[i][key]))) break;
+            if (performance.now() >= deadline) throw new Error('Activation help geometry did not stabilize');
+            before = after;
+          }
+          const [dialog] = before;
+          const helps = document.querySelectorAll('.control-help'), dialogs = document.querySelectorAll('.fullscreen-settings');
+          if (helps.length !== 1 || dialogs.length !== 1 || dialogs[0] !== modal || node.closest('dialog') !== modal) {
+            throw new Error('Activation help requires one popup in its original Settings dialog');
+          }
+          const help = helps[0], popup = help.getBoundingClientRect();
           const body = document.querySelector('.fullscreen-settings-body').getBoundingClientRect();
-          return popup.left >= body.left && popup.right <= body.right
-            && popup.top >= body.top && popup.bottom <= body.bottom;
-        }), `activation help stays inside the rotated Settings body at turn ${turn}`).toBe(true);
-        await page.locator('.fullscreen-settings').screenshot({ path: info.outputPath(`activation-help-turn-${turn}.png`) });
+          return { focused: document.activeElement === node, text: help.textContent,
+            inside: popup.left >= body.left && popup.right <= body.right
+              && popup.top >= body.top && popup.bottom <= body.bottom,
+            clip: { x: dialog.x, y: dialog.y, width: dialog.width, height: dialog.height } };
+        });
+        expect(state.focused).toBe(true);
+        expect(state.text).toContain('calibration is optional');
+        expect(state.inside, `activation help stays inside the rotated Settings body at turn ${turn}`).toBe(true);
+        // Capture the modal pixels from the stable bounds above.
+        await page.screenshot({ clip: state.clip, path: info.outputPath(`activation-help-turn-${turn}.png`) });
         await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
       }
     }
     await page.reload(); await physicsReady(page); await normalView(page);
     await page.getByText('Audio response & readouts', { exact: true }).click();
-    await expect(floor).toHaveValue('0.00001');
-    await expect(page.locator('.visual-gain-mode')).toHaveValue('3');
-    await expect(page.locator('.manual-visual-gain')).toHaveValue('2');
-    await expect(page.locator('.microphone-gate')).not.toBeChecked();
-    await expect(page.locator('.gate-reset-notice')).toBeEmpty();
-    await expect(page.locator('.audio-card')).not.toHaveAttribute('data-audio-session');
+    await expect.poll(() => floor.evaluate(activationSettingsState))
+      .toEqual({ floor: '0.00001', mode: '3', gain: '2', gate: false, notice: '', session: false });
   });
 }
