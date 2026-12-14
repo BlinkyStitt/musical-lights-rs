@@ -1,0 +1,32 @@
+{
+  "archive": {
+    "name": "gpu-browser-binaries.tar.gz",
+    "sha256": "97d49a17033fe7aed26548f83ce7dbd72ee11bb972c5a8eb17078bca8c65979e",
+    "size": 421517673
+  },
+  "format": 1,
+  "image": "mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579",
+  "parts": [
+    {
+      "name": "gpu-browser-part-00",
+      "sha256": "bc62c1d57f0144b41dfcc7415e802dca65bac3669d006830cc4376cc057162d2",
+      "size": 105379419
+    },
+    {
+      "name": "gpu-browser-part-01",
+      "sha256": "cdc2734076aafcdaef73f57e7d67571e71324949fb35e0358e298b8d44519359",
+      "size": 105379418
+    },
+    {
+      "name": "gpu-browser-part-02",
+      "sha256": "b89508f3e7fab2d7782f454cf9a42597088d9424479c92a545f414aad8818954",
+      "size": 105379418
+    },
+    {
+      "name": "gpu-browser-part-03",
+      "sha256": "baac7af576e2dcab08816206a65439a2bcdf09cad4a6531eb3d54bb6c95909e7",
+      "size": 105379418
+    }
+  ],
+  "platform": "linux-x64"
+}

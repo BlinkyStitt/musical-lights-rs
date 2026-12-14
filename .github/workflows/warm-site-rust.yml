@@ -1,0 +1,63 @@
+name: Warm website Rust caches
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/actions/cache-site-rust/**'
+      - '.github/workflows/validate.yml'
+      - '.github/workflows/warm-site-rust.yml'
+      - 'validation/install_tools.py'
+      - 'validation/validate.py'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'musical-lights-core/**'
+      - 'musical-lights-physics/**'
+      - 'musical-lights-worklet/**'
+      - 'musical-leptos/**'
+      - '**/.cargo/**'
+      - '**/rust-toolchain*'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-rust-warm-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  warm:
+    name: Warm complete website validation build outputs
+    if: github.ref == 'refs/heads/main'
+    runs-on: ski-kvm-musical-linux
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - name: Verify the exact event revision
+        run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: ./.github/actions/cache-site-rust
+        with:
+          profile: validation
+      - name: Cache renderer package downloads
+        uses: actions/cache@v6.1.0
+        with:
+          path: .cache/npm
+          key: renderer-npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('musical-leptos/package-lock.json') }}
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '26.12.1'
+          cache: npm
+          cache-dependency-path: validation/package-lock.json
+      - run: python3 validation/install_tools.py rust
+      - name: Install Rust
+        run: rustup toolchain install nightly-2026-09-10 --profile minimal --component rust-src,rustfmt,clippy --target wasm32-unknown-unknown
+      - name: Cache pinned web tools
+        id: web-tools
+        uses: actions/cache@v6.1.0
+        with:
+          path: .tools
+          key: site-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('validation/install_tools.py') }}
+      - run: python3 validation/install_tools.py site
+        if: steps.web-tools.outputs.cache-hit != 'true'
+      - run: python3 validation/install_tools.py nextest
+        if: steps.web-tools.outputs.cache-hit != 'true'
+      - name: Warm native checks and produced WASM packages
+        run: python3 validation/validate.py physics-wasm worklet leptos

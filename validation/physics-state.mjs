@@ -20,21 +20,35 @@ export async function closeFullscreenSettings(page) {
 }
 // Sample real viewport intersections after each scroll without taking a DOM
 // trace snapshot for every intermediate scroll/expect transport round trip.
-export async function scrollingIntersections(page, selectors) {
-  return page.evaluate(async selectors => {
+export async function scrollingIntersections(page, selectors, { checkVisibleTogether = false } = {}) {
+  return page.evaluate(async ({ selectors, checkVisibleTogether }) => {
     const result = {};
-    for (const selector of selectors) {
-      const node = document.querySelector(selector);
+    const nodes = new Map(selectors.map(selector => [selector, document.querySelector(selector)]));
+    const names = new Map(Array.from(nodes, ([selector, node]) => [node, selector]));
+    for (const [selector, node] of nodes) {
+      if (Object.hasOwn(result, selector)) continue;
       node.scrollIntoView({ block: 'center' });
-      result[selector] = await new Promise(resolve => {
-        const observer = new IntersectionObserver(([entry]) => {
-          observer.disconnect(); resolve(entry.intersectionRatio);
+      await new Promise(resolve => {
+        const observer = new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (entry.target === node || entry.intersectionRatio > 0) {
+              result[names.get(entry.target)] = entry.intersectionRatio;
+            }
+          }
+          if (Object.hasOwn(result, selector)) {
+            observer.disconnect(); resolve();
+          }
         });
         observer.observe(node);
+        if (checkVisibleTogether) {
+          for (const [other, control] of nodes) {
+            if (control !== node && !Object.hasOwn(result, other)) observer.observe(control);
+          }
+        }
       });
     }
     return result;
-  }, selectors);
+  }, { selectors, checkVisibleTogether });
 }
 export async function physicsReady(page) {
   // One browser call waits for both initial and advancing state. Separate

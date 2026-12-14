@@ -370,12 +370,20 @@ class WebsiteValidationBarrierTests(unittest.TestCase):
 
         fresh = re.search(r"^    if: (.+)$", job("core"), re.MULTILINE)
         assert fresh is not None
-        for name in ("gpu-browsers", "gpu"):
-            condition = re.search(r"^    if: (.+)$", job(name), re.MULTILINE)
-            assert condition is not None
-            self.assertEqual(condition[1], fresh[1])
+        hardware_condition = re.search(r"^    if: (.+)$", job("gpu"), re.MULTILINE)
+        assert hardware_condition is not None
+        self.assertEqual(hardware_condition[1], fresh[1])
+        # Main seeds the browser cache without running hardware validation again.
+        package_condition = re.search(
+            r"^    if: (.+)$", job("gpu-browsers"), re.MULTILINE
+        )
+        assert package_condition is not None
+        self.assertEqual(
+            package_condition[1],
+            fresh[1].replace("needs.plan.outputs.release != 'true' && ", ""),
+        )
         self.assertIn("needs: [plan, web, gpu-browsers]", job("gpu"))
-        self.assertIn("needs.gpu-browsers.outputs.artifact_id", job("gpu"))
+        self.assertIn("needs.gpu-browsers.outputs.artifact_ids", job("gpu"))
         self.assertIn("needs.gpu-browsers.outputs.archive_sha", job("gpu"))
         self.assertNotIn("gpu-network", job("gpu").split("steps:")[0])
         barrier = job("validated")
@@ -421,6 +429,10 @@ class ChangeTests(unittest.TestCase):
                 (["docs/validation.md"], (False, False, False, False)),
                 (["tools/firmware/provision.py"], (True, False, False, False)),
                 (["musical-stm32/src/main.rs"], (True, True, False, False)),
+                (
+                    [".github/actions/setup-xtensa/action.yml"],
+                    (True, False, True, False),
+                ),
                 (
                     ["musical-recognition-worker/src/lib.rs"],
                     (False, False, False, True),
@@ -673,7 +685,7 @@ class BrowserGroupTests(unittest.TestCase):
 
     def test_every_case_runs_once_with_nested_titles_and_deterministic_groups(self):
         inventory = self.inventory()
-        groups = ci.browser_groups(inventory)
+        groups = ci.browser_groups(inventory, {})
         cases = [case for group in groups.values() for case in group]
         self.assertEqual(len(groups), 3)
         self.assertEqual(len(cases), 48)
@@ -683,7 +695,7 @@ class BrowserGroupTests(unittest.TestCase):
             all("large.spec.mjs › rotation › turn " in case for case in cases)
         )
         inventory["suites"][0]["suites"][0]["specs"].reverse()
-        self.assertEqual(ci.browser_groups(inventory), groups)
+        self.assertEqual(ci.browser_groups(inventory, {}), groups)
 
     def test_duration_assigns_whole_project_files_to_the_lightest_group(self):
         report = self.inventory()
@@ -706,6 +718,29 @@ class BrowserGroupTests(unittest.TestCase):
                 case.startswith("[iphone-webkit] › large.spec.mjs") for case in lightest
             ),
             11,
+        )
+
+    def test_post_browser_work_reduces_the_groups_test_assignment(self):
+        report = self.inventory()
+        specs = report["suites"][0]["suites"][0]["specs"]
+        for index, spec in enumerate(specs):
+            spec["file"] = f"case-{index}.spec.mjs"
+        times = {
+            project: {spec["file"]: 1000 for spec in specs}
+            for project in ci.BROWSER_PROJECTS
+        }
+        times["_group_overhead_ms"] = {"software-2": 8000}
+        groups = ci.browser_groups(report, times)
+        self.assertEqual(len(groups["software-2"]), 11)
+        cases = [case for group in groups.values() for case in group]
+        self.assertEqual(len(cases), 48)
+        self.assertEqual(len(set(cases)), 48)
+        self.assertLessEqual(
+            max(
+                len(cases) * 1000 + times["_group_overhead_ms"].get(name, 0)
+                for name, cases in groups.items()
+            ),
+            19000,
         )
 
     def test_diagnostic_groups_retain_the_prior_case_selection(self):
