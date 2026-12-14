@@ -370,12 +370,20 @@ class WebsiteValidationBarrierTests(unittest.TestCase):
 
         fresh = re.search(r"^    if: (.+)$", job("core"), re.MULTILINE)
         assert fresh is not None
-        for name in ("gpu-browsers", "gpu"):
-            condition = re.search(r"^    if: (.+)$", job(name), re.MULTILINE)
-            assert condition is not None
-            self.assertEqual(condition[1], fresh[1])
+        hardware_condition = re.search(r"^    if: (.+)$", job("gpu"), re.MULTILINE)
+        assert hardware_condition is not None
+        self.assertEqual(hardware_condition[1], fresh[1])
+        # Main seeds the browser cache without running hardware validation again.
+        package_condition = re.search(
+            r"^    if: (.+)$", job("gpu-browsers"), re.MULTILINE
+        )
+        assert package_condition is not None
+        self.assertEqual(
+            package_condition[1],
+            fresh[1].replace("needs.plan.outputs.release != 'true' && ", ""),
+        )
         self.assertIn("needs: [plan, web, gpu-browsers]", job("gpu"))
-        self.assertIn("needs.gpu-browsers.outputs.artifact_id", job("gpu"))
+        self.assertIn("needs.gpu-browsers.outputs.artifact_ids", job("gpu"))
         self.assertIn("needs.gpu-browsers.outputs.archive_sha", job("gpu"))
         self.assertNotIn("gpu-network", job("gpu").split("steps:")[0])
         barrier = job("validated")

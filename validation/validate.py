@@ -78,6 +78,7 @@ def python_checks():
         "validation/install_tools.py",
         "validation/ci.py",
         "validation/ci_browser.py",
+        "validation/browser_archive.py",
         "validation/firmware_artifacts.py",
         "validation/generate-stars.py",
         "validation/tooling",

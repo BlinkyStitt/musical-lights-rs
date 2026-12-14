@@ -1,0 +1,53 @@
+name: Publish durable GPU browser archives
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/gpu-browser-archive.yml'
+      - '.github/workflows/validate.yml'
+      - 'validation/browser_archive.py'
+      - 'validation/browser-archive.json'
+      - 'validation/package-lock.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: durable-gpu-browser-archive
+  cancel-in-progress: false
+jobs:
+  publish:
+    name: Publish and verify the durable browser archive
+    if: github.repository == 'BlinkyStitt/musical-lights-rs' && github.ref == 'refs/heads/main'
+    runs-on: ski-kvm-musical-linux
+    permissions:
+      contents: write
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      options: --user 1002:1002
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the exact event revision
+        run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Package and verify the locked browser bytes
+        id: package
+        run: python3 validation/browser_archive.py package
+      - name: Cache pinned CI tools
+        id: tools
+        uses: actions/cache@v6.1.0
+        with:
+          path: .tools
+          key: ci-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('validation/install_tools.py') }}
+      - run: python3 validation/install_tools.py ci
+        if: steps.tools.outputs.cache-hit != 'true'
+      - name: Publish and read back the durable archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 validation/browser_archive.py publish
+      - name: Seed the default-branch browser cache
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .ci/gpu-browser-archive/gpu-browser-binaries.tar.gz
+          key: gpu-browsers-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.package.outputs.archive_sha }}
