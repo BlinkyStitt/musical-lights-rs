@@ -395,6 +395,11 @@ def affected(paths, package, workflow):
     own = (package + "/", f".github/workflows/{workflow}.yml")
     if workflow == "firmware":
         own += ("validation/firmware_artifacts.py",)
+        if package in (
+            "musical-adafruit-sparkle-embassy",
+            "musical-adafruit-sparkle-idf",
+        ):
+            own += (".github/actions/setup-xtensa/",)
     if workflow == "other-apps" and package != "musical-terminal":
         own += (
             "validation/demos.config.mjs",
