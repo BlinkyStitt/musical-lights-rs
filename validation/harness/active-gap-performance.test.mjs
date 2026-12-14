@@ -29,7 +29,7 @@ for (const captureProfile of ['standard', 'endurance']) {
       f => { f.progress.slice(-10).forEach(row => { row.debtMs = 9; }); },
       f => { f.data.finalTick += 2; },
       f => { f.data.finalTick -= 3; },
-      f => { f.progress.at(-1).tick += 3; },
+      f => { f.progress.slice(-10).forEach(row => { row.tick += 4; }); },
       f => { f.maxSnapshotAgeMs = 100; },
       f => { f.data.discardedSimulationMs = .001; },
       f => { f.data.recordingOverflow = true; },
@@ -45,6 +45,18 @@ for (const captureProfile of ['standard', 'endurance']) {
     }
   });
 }
+
+test('snapshot drift tolerates one stale endpoint but still detects sustained drift', () => {
+  const singleLateSnapshot = fixture();
+  singleLateSnapshot.progress[0].tick -= 4;
+  assert.equal(evaluatePerformance(singleLateSnapshot).numericPass, true);
+
+  for (const offset of [-4, 4]) {
+    const sustained = fixture();
+    for (const sample of sustained.progress.slice(-10)) sample.tick += offset;
+    assert.equal(evaluatePerformance(sustained).numericPass, false);
+  }
+});
 
 test('only the approved profiles are accepted and two minutes cannot pass endurance', () => {
   assert.deepEqual(performanceCaptureTiming('standard'), { profile: 'standard', warmupSeconds: 15,

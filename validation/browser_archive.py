@@ -295,9 +295,34 @@ def gh(args, executable, allow_missing=False):
         raise RuntimeError(f"GitHub archive {args[0]} operation failed{detail}")
     return (
         json.loads(result.stdout)
-        if result.stdout.lstrip().startswith("{")
+        if result.stdout.lstrip().startswith(("{", "["))
         else result.stdout
     )
+
+
+def find_release(data, executable):
+    base = f"repos/{REPOSITORY}/releases"
+    release = gh(["api", f"{base}/tags/{tag(data)}"], executable, allow_missing=True)
+    if release is not None:
+        return release
+    # A draft can have a tag_name without a published Git tag. The tag endpoint
+    # returns 404 for that draft; authenticated release listings include it.
+    matches, page = [], 1
+    while True:
+        releases = gh(["api", f"{base}?per_page=100&page={page}"], executable)
+        if not isinstance(releases, list):
+            raise TypeError("Unexpected GitHub release listing")
+        matches.extend(
+            r
+            for r in releases
+            if isinstance(r, dict) and r.get("tag_name") == tag(data)
+        )
+        if len(releases) < 100:
+            break
+        page += 1
+    if len(matches) > 1:
+        raise ValueError("Multiple archive releases exist; publication stopped")
+    return matches[0] if matches else None
 
 
 def publish(data, root=ROOT):
@@ -330,35 +355,41 @@ def publish(data, root=ROOT):
         if file_record(path, record["name"]) != record:
             raise ValueError("Publisher files differ from the archive lock")
     executable = root / ".tools/bin/gh"
-    endpoint = f"repos/{REPOSITORY}/releases/tags/{tag(data)}"
-    release = gh(["api", endpoint], executable, allow_missing=True)
+    release = find_release(data, executable)
     if release is None:
-        notes = root / ".ci/browser-archive-notes.md"
-        notes.write_text(
-            f"Reusable CI Playwright browser archive.\n\nImage: `{data['image']}`\n\nSHA256: `{data['archive']['sha256']}`\n\nSource: `{source}`\n"
+        request = root / ".ci/browser-archive-release.json"
+        request.write_bytes(
+            encode(
+                {
+                    "tag_name": tag(data),
+                    "target_commitish": source,
+                    "name": "CI Playwright browser archive "
+                    + data["archive"]["sha256"][:12],
+                    "body": f"Reusable CI Playwright browser archive.\n\nImage: `{data['image']}`\n\nSHA256: `{data['archive']['sha256']}`\n\nSource: `{source}`\n",
+                    "draft": True,
+                    "prerelease": True,
+                    "make_latest": "false",
+                }
+            )
         )
-        gh(
+        # Retain the numeric ID returned by creation. A draft cannot reliably
+        # be retrieved through the published-tag endpoint before publication.
+        release = gh(
             [
-                "release",
-                "create",
-                tag(data),
-                "--repo",
-                REPOSITORY,
-                "--draft",
-                "--prerelease",
-                "--latest=false",
-                "--target",
-                source,
-                "--title",
-                "CI Playwright browser archive " + data["archive"]["sha256"][:12],
-                "--notes-file",
-                str(notes),
+                "api",
+                "--method",
+                "POST",
+                f"repos/{REPOSITORY}/releases",
+                "--input",
+                str(request),
             ],
             executable,
         )
-        release = gh(["api", endpoint], executable)
     if not isinstance(release, dict) or type(release.get("draft")) is not bool:
         raise ValueError("Unexpected GitHub release metadata")
+    if type(release.get("id")) is not int or release["id"] <= 0:
+        raise ValueError("GitHub archive release is missing its numeric ID")
+    endpoint = f"repos/{REPOSITORY}/releases/{release['id']}"
     if not release["draft"]:
         if not verify_assets(release, files):
             raise ValueError(
