@@ -95,7 +95,7 @@ validation or browser cleanup fails. Each cost,
 fullscreen and latency command also retains a separate native process log before,
 every ten seconds during, and after execution, including command failures.
 
-GPU reports upload on success and failure. One job on either qualified GPU
+GPU reports upload on success and failure. One NVIDIA-only CI job
 runs the hardware browser cases one at a time. It also runs
 `just validate-active-gap` and `just validate-tilt` if the compiled site verified,
 even if a browser case failed.
@@ -118,6 +118,9 @@ remain reported, bounded to debt/age below 100 ms and frame intervals below
 boundary is included; missing recovery coverage fails. This changes transition
 acceptance, not application speed or steady-state capture limits.
 Both paths retain live-audio, error and discarded-time checks.
+Linux WebKit launches use one llvmpipe thread, including the software backend
+inside GPU collectors. This leaves CPU time for audio and physics under the
+two-CPU runner quota. Chromium keeps its hardware launch options.
 Linux WebKit classification includes native software-renderer thread evidence;
 its masked `Apple GPU` string alone does not establish hardware rendering. Any failure
 blocks the existing validated-site/Pages barrier.
