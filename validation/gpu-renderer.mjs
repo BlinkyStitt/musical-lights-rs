@@ -8,12 +8,12 @@ export function requireHardwareRenderer(renderer) {
   return renderer;
 }
 
-// CI uses a NVIDIA-only runner pool. Check the unmasked Chromium renderer;
+// CI uses qualified Intel and NVIDIA devices. Check the Chromium renderer;
 // Linux WebKit can mask the underlying GPU vendor.
-export function requireNvidiaRenderer(renderer) {
+export function requireCiRenderer(renderer) {
   requireHardwareRenderer(renderer);
-  if (!/nvidia|tesla|geforce|quadro/i.test(renderer)) {
-    throw new Error(`GPU CI requires NVIDIA hardware rendering; found ${renderer}`);
+  if (!/intel|nvidia|tesla|geforce|quadro/i.test(renderer)) {
+    throw new Error(`GPU CI requires Intel or NVIDIA hardware rendering; found ${renderer}`);
   }
   return renderer;
 }
