@@ -271,15 +271,36 @@ by manifest digest in the workflow, with the matching locked SDK. Its bundled
 browsers and system libraries avoid per-run OS dependency installation. Keep the
 SDK and image versions synchronized when updating them. The groups retain every
 scheduled test and the final complete-coverage barrier. The GPU runners read
-the matching browser binaries from a verified archive. The packaging job seeds an
-exact-SHA256 Actions cache before GPU assignment. Archive entry order, timestamps
-and ownership are normalized so the same pinned files keep the same cache key. It also runs on main to seed a
-cache that later PRs can read. GPU jobs verify the cached archive against the
-current pinned-image producer's SHA256 before extraction. A verified hit skips
-artifact download. A miss or corrupt cache downloads the four archive parts in
-parallel and verifies the complete digest. Logs distinguish verified cache hits
-from the artifact fallback; cache step success alone is not a hit. The stability
-workflow uses the image pinned by the source of the validated site.
+the matching browser binaries from a verified archive. The durable copy is a
+content-addressed CI prerelease in this repository. It has no automatic expiry
+and does not become the latest application release. Its tag includes the pinned
+image digest and the complete archive digest. `validation/browser-archive.json`
+locks the image, platform, complete SHA256 and size, and four part digests and
+sizes. Packaging normalizes entry order, timestamps, ownership and gzip headers.
+
+An exact-SHA256 Actions cache fronts the durable archive. The preparation job
+seeds it before GPU assignment. GPU jobs verify the cached digest before
+extraction. A verified hit skips downloads. After eviction, jobs fetch the four
+durable release parts in parallel, verify each part and the complete archive,
+and restore the cache. Public downloads receive no GitHub token. Network errors
+or mismatched release bytes fail validation. Cache step success alone is not a
+verified hit; use the digest log and actual restore time.
+
+The main-only `gpu-browser-archive.yml` workflow packages the locked bytes,
+uploads a draft release, verifies all six asset sizes and server digests, then
+publishes a non-latest prerelease. It reads the manifest and all four parts back
+through public URLs before seeding the default-branch cache. It never overwrites
+an existing asset. New browser pins can use four temporary run artifacts until
+the main publisher creates their durable archive. These artifacts are bootstrap
+transport, not durable storage. The publisher checks its repository, main ref,
+exact event revision and unchanged tracked source before writing.
+
+To update Playwright, change the SDK lock and both workflow image pins together.
+In the new pinned Linux x64 image, run
+`python3 validation/browser_archive.py package --update-lock --image <immutable-image>`
+from the repository root. Review and commit the resulting archive lock. Ordinary
+packaging must reproduce it exactly; it cannot silently replace expected digests.
+The stability workflow uses the image pinned by the validated site source.
 
 On macOS, the native crash guard reads each new browser IPS report. Actual crashes
 and unreadable reports fail validation. Apple marks nonfatal diagnostic snapshots
