@@ -93,10 +93,15 @@ test('non-finite motion transport closes audio and keeps sphere gravity', async 
     for (let i = 0; i < 24; i++) state.set([1, 1, -1, 0], 3 + i * 4);
     window.transportPort.dispatchEvent(new MessageEvent('message', { data: { type: 'frame', continuity: { segment: 0, missingSamples: 0, overlapSamples: 0, expectedSample: 0, receivedSample: 0, calibrationCancellations: 0 }, sones: 0, readouts: new Float64Array([-160, -160, 0, 1]), quantum: 128, sessionId: Number(document.querySelector('.audio-card').dataset.audioSession), state } }));
   });
-  await expect.poll(async () => {
-    const state = await physicsState(page);
-    return (Math.min(...state.bars) - state.baseline) / state.travel;
-  }).toBeGreaterThan(.99);
+  await expect.poll(() => page.evaluate(() => {
+    const view = document.querySelector('#dancinglights').physics;
+    const state = view.current;
+    // A transport reset can clear the snapshot before the worker answers.
+    if (!state) return 0;
+    const layout = view.layout;
+    const minimum = Math.min(...state.subarray(layout[9], layout[10]));
+    return (minimum - state[layout[17] + 5]) / state[layout[17] + 6];
+  })).toBeGreaterThan(.99);
   const falling = await page.evaluate(async () => {
     const view = document.querySelector('#dancinglights').physics;
     const before = Array.from({ length: view.current[view.layout[30]] }, (_, i) => view.current[4 + i * view.layout[8]]);

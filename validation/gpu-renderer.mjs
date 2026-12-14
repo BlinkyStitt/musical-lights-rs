@@ -8,10 +8,25 @@ export function requireHardwareRenderer(renderer) {
   return renderer;
 }
 
+// CI uses a NVIDIA-only runner pool. Check the unmasked Chromium renderer;
+// Linux WebKit can mask the underlying GPU vendor.
+export function requireNvidiaRenderer(renderer) {
+  requireHardwareRenderer(renderer);
+  if (!/nvidia|tesla|geforce|quadro/i.test(renderer)) {
+    throw new Error(`GPU CI requires NVIDIA hardware rendering; found ${renderer}`);
+  }
+  return renderer;
+}
+
 // Chromium needs the full browser channel and the same ANGLE path as GPU CI.
 // WebKit keeps its native backend; its reported renderer is checked separately.
-export function hardwareBrowserOptions(browserName) {
-  return browserName === 'chromium' ? { channel: 'chromium', args: process.platform === 'darwin'
+export function hardwareBrowserOptions(browserName, platform = process.platform) {
+  // Linux WebKit uses llvmpipe even in the hardware runner. Reserve CPU time
+  // for its audio and physics workers within the runner's two-CPU quota.
+  if (browserName === 'webkit' && platform === 'linux') {
+    return { env: { ...process.env, LP_NUM_THREADS: '1' } };
+  }
+  return browserName === 'chromium' ? { channel: 'chromium', args: platform === 'darwin'
     ? ['--use-angle=metal', '--enable-gpu']
     : ['--use-gl=angle', '--use-angle=gl', '--enable-gpu'] } : {};
 }

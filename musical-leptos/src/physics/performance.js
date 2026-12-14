@@ -30,14 +30,17 @@ export function evaluatePerformance({ intervals, renderCosts, progress, maxSnaps
   const fps = frames ? 1000 * intervals.length / totalFrameMs : 0;
   const slow = intervals.filter(x => x > hardwareFrameBudget.slowFrameMs).length / Math.max(1, intervals.length);
   const physics = summarize(data.physicsCosts.slice(timing.warmupSeconds * hz));
-  const firstDebt = summarize(progress.slice(0, 10).map(sample => sample.debtMs));
-  const lastDebt = summarize(progress.slice(-10).map(sample => sample.debtMs));
+  const firstSamples = progress.slice(0, 10), lastSamples = progress.slice(-10);
+  const firstDebt = summarize(firstSamples.map(sample => sample.debtMs));
+  const lastDebt = summarize(lastSamples.map(sample => sample.debtMs));
   const debtGrowthMs = firstDebt && lastDebt ? lastDebt.mean - firstDebt.mean : null;
   const stepMs = 1000 / hz;
   const simulationLagMs = data.elapsedMs - (data.finalTick - data.initialTick) * stepMs;
-  const firstProgress = progress[0], lastProgress = progress.at(-1);
-  const snapshotProgressDriftMs = firstProgress && lastProgress
-    ? lastProgress.elapsedMs - firstProgress.elapsedMs - (lastProgress.tick - firstProgress.tick) * stepMs : null;
+  // A rendered frame can sample a slightly older snapshot. Compare both
+  // windows so one endpoint cannot turn delivery jitter into clock drift.
+  const phase = sample => sample.elapsedMs - sample.tick * stepMs;
+  const firstPhase = summarize(firstSamples.map(phase)), lastPhase = summarize(lastSamples.map(phase));
+  const snapshotProgressDriftMs = firstPhase && lastPhase ? lastPhase.mean - firstPhase.mean : null;
   return {
     summary: { fps, frameIntervalMs: frames, renderCostMs: render, physicsStepMs: physics, slowFrameMs: hardwareFrameBudget.slowFrameMs, slowFrameFraction: slow },
     debtGrowthMs, simulationLagMs, snapshotProgressDriftMs,

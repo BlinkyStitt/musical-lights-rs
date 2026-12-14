@@ -49,6 +49,13 @@ off). The validation gate requires the GPU job and all three measured cases
 to pass against the same verified build. The ordinary browser inventory excludes
 the long GPU-only cases.
 One worker, zero retries and serial startup/crash checks remain in both configs.
+Linux software browser jobs also set `LP_NUM_THREADS=1`. Mesa's default uses
+the visible core count, which can exceed the guest's two-CPU quota. One
+llvmpipe rendering thread leaves CPU time for audio and physics. This changes
+the CI driver thread pool; it does not change application rendering, scene
+settings, test coverage or timing limits. See the
+[Mesa setting](https://docs.mesa3d.org/envvars.html#envvar-LP_NUM_THREADS).
+
 Each routine case uses the `standard` profile: 15 seconds of warmup followed by
 120 seconds of measurement. The shared timing contract controls the collector,
 deadline, report metadata and numeric gate. At least 119,000 ms of submitted
@@ -88,7 +95,7 @@ validation or browser cleanup fails. Each cost,
 fullscreen and latency command also retains a separate native process log before,
 every ten seconds during, and after execution, including command failures.
 
-GPU reports upload on success and failure. One job on either qualified GPU
+GPU reports upload on success and failure. One NVIDIA-only CI job
 runs the hardware browser cases one at a time. It also runs
 `just validate-active-gap` and `just validate-tilt` if the compiled site verified,
 even if a browser case failed.
@@ -111,6 +118,9 @@ remain reported, bounded to debt/age below 100 ms and frame intervals below
 boundary is included; missing recovery coverage fails. This changes transition
 acceptance, not application speed or steady-state capture limits.
 Both paths retain live-audio, error and discarded-time checks.
+Linux WebKit launches use one llvmpipe thread, including the software backend
+inside GPU collectors. This leaves CPU time for audio and physics under the
+two-CPU runner quota. Chromium keeps its hardware launch options.
 Linux WebKit classification includes native software-renderer thread evidence;
 its masked `Apple GPU` string alone does not establish hardware rendering. Any failure
 blocks the existing validated-site/Pages barrier.
@@ -147,7 +157,7 @@ changing runner networking. Missing browser downloads or artifact uploads still
 fail the job and the validated-site/Pages barrier.
 
 The `gpu-runner-network.yml` check makes an HTTPS GET for the checkout archive
-on the Intel GPU runner pool. It has no remote actions,
+on the NVIDIA-only GPU runner pool. It has no remote actions,
 checkout or package installation: the runner's
 [initialization downloads remote actions before steps execute](https://github.com/actions/runner/blob/v2.338.1/src/Runner.Worker/JobExtension.cs).
 This observes a transfer without depending on checkout. The inline Python
@@ -180,8 +190,12 @@ Website validation builds physics, the worklet and Leptos once. The build job
 runs the offline harness and records the complete browser test inventory. Three
 self-hosted K3s jobs download the same compiled bundle. The planner balances
 estimated test duration across jobs and keeps each project's spec files intact.
-It assigns the longest files first, using mean test durations from the 18 browser
-reports in [K3s run 45740634329](https://github.com/BlinkyStitt/musical-lights-rs/actions/runs/45740634329).
+It assigns the longest files first, using mean test durations from the complete
+three-group reports in [run 49051777959](https://github.com/BlinkyStitt/musical-lights-rs/actions/runs/49051777959).
+The optional `_group_overhead_ms` entry in `validation/browser-case-ms.json`
+reserves time for work after a group's tests. Software-2 includes the 206 seconds
+measured for its software tilt collector in that run. The planner balances the
+combined estimate while keeping each project's spec files intact.
 New project and file pairs use a 7,500 ms estimate per test.
 Each job retains the serial startup and crash checks, one worker, and zero retries.
 The final job compares all three reports with the inventory. Missing, duplicate,
@@ -200,7 +214,7 @@ workflow digest, runner platform, producer image, run/attempt and source commit.
 Consumers verify the same source, workflow recipe and OS/architecture. The workflow
 pins the build runner; its ambient image label remains a producer receipt rather
 than an input taken from the browser container.
-PRs always perform fresh validation. After a merge or manual dispatch, the plan
+PRs always perform fresh validation. On manual dispatch, the plan
 can reuse an unexpired artifact only from a successful same-repository PR run
 of this workflow with all required validation jobs passed. It verifies the
 source tree, build inputs, producer/commit relationship and every file digest.
@@ -210,7 +224,7 @@ pinned build and checks. Reuse does not modify the tested files or relabel their
 embedded build identity: the deployment run records its own main commit and
 links to the original producer. This reuses the complete successful PR validation,
 including fullscreen recovery, latency and tilt acceptance on one GPU.
-The merge run does not repeat GPU timing on unchanged bytes. To debug a runner
+The manual run does not repeat GPU timing on reused bytes. To debug a runner
 transfer failure, manually run GPU runner network evidence on `main`. It uses
 the shared pool and runs without action downloads. The validation barrier
 requires every fresh validator to succeed, or every reused validator to be
@@ -219,10 +233,11 @@ Missing, failed, canceled or duplicate producer validators reject reuse. This
 preserves the performance thresholds, one worker, zero retries and all required
 coverage; it does not establish more repeatable hardware frame times.
 
-Pages receives the exact validated `dist`, waits for the validation barrier,
-and checks current main before publishing. Publishing stays serialized and is
-not canceled by newer validation. Per-job concurrency cancels superseded PR and
-main validation; the latest-main check also prevents stale queued publication.
+A push to main builds the affected website from the exact merged revision
+and uploads its `dist` for Pages after checking the entry page. It runs no
+browser, GPU, or native test suite. Manual deployments keep their validation
+barrier. Pages verifies current main before publishing. Publishing stays
+serialized and the latest-main check prevents stale queued publication.
 Deployment notifications retain failure, cancellation and superseded-run rules.
 Only Pages receives Pages/OIDC permissions; artifact lookup/download uses read
 permissions. See the GitHub
@@ -248,10 +263,25 @@ JavaScript/test-only commits do not create new copies of identical Rust caches.
 Restores prefer matching lockfiles, then the same platform and pinned toolchain.
 Cargo rebuilds changed inputs and keeps locked dependency checks. Tool caches
 remain separated by site, demos, ESP installers and the pinned actionlint checker. Locked Python
-reference downloads and npm downloads are also cached. Missing caches take the
-normal pinned installation/build path; test failures are never retried or ignored.
+reference downloads and npm downloads are also cached. ESP jobs cache the
+installed Xtensa toolchain by platform, exact version, target and installer
+recipe. The pinned installer reuses that toolchain and regenerates its exports
+in each job. When the toolchain recipe changes on `main`, the cache-only
+`Warm Xtensa CI cache` workflow seeds the shared cache. Dispatch that workflow
+on `main` to rebuild a cache that GitHub has evicted. Missing caches take the
+normal pinned installation/build path. Test failures are never retried or ignored.
 Closed same-repository PRs remove only their `refs/pull/<number>/merge` caches.
 They do not remove default-branch caches.
+
+The website build caches the Rust registry and each package target directory
+separately. Each archive retains the pinned toolchain, lockfile and source keys.
+This avoids one failed large transfer discarding every package's reusable build
+outputs. Main warms the complete validation build outputs in an independent
+workflow. Validation and release-only builds use separate cache profiles, so a
+release-only entry cannot hide missing Clippy outputs behind an exact cache hit.
+The warmer checks its exact event revision and does not gate Pages. Verify the
+restore logs and archive sizes; a lookup hit alone does not prove that a cache
+was restored.
 
 Temporary build and Pages artifacts last one day. Fully validated bundles last
 seven days, successful browser reports two days, and failed reports seven days.
@@ -260,8 +290,38 @@ by manifest digest in the workflow, with the matching locked SDK. Its bundled
 browsers and system libraries avoid per-run OS dependency installation. Keep the
 SDK and image versions synchronized when updating them. The groups retain every
 scheduled test and the final complete-coverage barrier. The GPU runners read
-the matching browser binaries from a verified archive. The stability workflow
-uses the image pinned by the source of the validated site.
+the matching browser binaries from a verified archive. The durable copy is a
+content-addressed CI prerelease in this repository. It has no automatic expiry
+and does not become the latest application release. Its tag includes the pinned
+image digest and the complete archive digest. `validation/browser-archive.json`
+locks the image, platform, complete SHA256 and size, and four part digests and
+sizes. Packaging normalizes entry order, timestamps, ownership and gzip headers.
+
+An exact-SHA256 Actions cache fronts the durable archive. The preparation job
+seeds it before GPU assignment. GPU jobs verify the cached digest before
+extraction. A verified hit skips downloads. After eviction, jobs fetch the four
+durable release parts in parallel, verify each part and the complete archive,
+and restore the cache. Public downloads receive no GitHub token. Network errors
+or mismatched release bytes fail validation. Cache step success alone is not a
+verified hit; use the digest log and actual restore time.
+
+The main-only `gpu-browser-archive.yml` workflow packages the locked bytes,
+uploads a draft release, verifies all six asset sizes and server digests, then
+publishes a non-latest prerelease. It reads the manifest and all four parts back
+through public URLs before seeding the default-branch cache. It never overwrites
+an existing asset. Draft lookup uses authenticated release metadata and numeric
+release IDs because a draft might not have a published tag. New browser pins can
+use four temporary run artifacts until the main publisher creates their durable
+archive. These artifacts are bootstrap
+transport, not durable storage. The publisher checks its repository, main ref,
+exact event revision and unchanged tracked source before writing.
+
+To update Playwright, change the SDK lock and both workflow image pins together.
+In the new pinned Linux x64 image, run
+`python3 validation/browser_archive.py package --update-lock --image <immutable-image>`
+from the repository root. Review and commit the resulting archive lock. Ordinary
+packaging must reproduce it exactly; it cannot silently replace expected digests.
+The stability workflow uses the image pinned by the validated site source.
 
 On macOS, the native crash guard reads each new browser IPS report. Actual crashes
 and unreadable reports fail validation. Apple marks nonfatal diagnostic snapshots
@@ -280,7 +340,10 @@ GPU and no published branch. After the site is built,
 `just validate-gpu` runs the renderer and pixel checks in Chromium on a verified
 hardware WebGL2 renderer. It fails if the browser selects software rendering.
 GitHub runs the complete software browser suite and one hardware GPU job for
-each fresh website validation. The shared runner uses Intel or NVIDIA.
+each fresh website validation. The Musical Lights runner pool accepts only
+qualified NVIDIA nodes.
+Chromium startup also rejects non-NVIDIA renderers in CI. Local hardware
+validation still accepts the host GPU.
 The hardware GPU job must pass before the website barrier can succeed or its
 artifact can be reused. `python3 validation/validate.py browser`
 remains available to run the full software browser suite locally.
@@ -1019,6 +1082,15 @@ The transition from stopped Listening to the Video editor also uses native
 stability synchronization while the surrounding layout settles. The input
 regression covers a moving, offscreen target that settles before native input;
 fast-path stability failures include both measured rectangles and scroll offset.
+
+The fallback-font toolbar matrix resolves stable, enabled hit points before
+native touchscreen input. Fullscreen switch-help checks use the same hit-point
+helper for native hover and read related focus, visibility and switch state in
+one observation. Native keyboard input and fullscreen assertions remain separate.
+Activation-help checks reuse the modal bounds after the native help scroll for
+clipped screenshots. They retain each image and all reload/persistence checks.
+The idle-contact lighting check returns the scene to the viewport after editing
+lower controls, because offscreen rendering intentionally stops.
 
 The rotation matrix also resolves help-text touch targets in one browser call
 before sending native touchscreen input. It checks the text's stable bounds,

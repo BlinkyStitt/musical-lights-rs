@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test';
 import checkBrowserStartup from './browser-startup.mjs';
-import { requireHardwareRenderer } from './gpu-renderer.mjs';
+import { requireHardwareRenderer, requireNvidiaRenderer } from './gpu-renderer.mjs';
 
 export default async function checkGpuStartup(config) {
   const finish = await checkBrowserStartup(config);
@@ -14,7 +14,9 @@ export default async function checkGpuStartup(config) {
         const extension = gl?.getExtension('WEBGL_debug_renderer_info');
         return extension ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) : null;
       });
-      console.log(`GPU validation renderer: ${requireHardwareRenderer(renderer)}`);
+      const checkRenderer = process.env.MUSICAL_LIGHTS_GPU_VENDOR === 'nvidia'
+        ? requireNvidiaRenderer : requireHardwareRenderer;
+      console.log(`GPU validation renderer: ${checkRenderer(renderer)}`);
     } finally {
       await browser.close();
     }

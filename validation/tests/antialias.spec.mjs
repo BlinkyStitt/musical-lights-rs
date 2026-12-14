@@ -7,9 +7,11 @@ test('multisampling smooths ball and bar silhouettes within the existing pixel b
   await physicsReady(page); await normalView(page);
   for (const viewport of [{ width: 900, height: 720 }, { width: 1200, height: 900 }]) {
     await page.setViewportSize(viewport);
-    await expect.poll(() => page.evaluate(() => !document.querySelector('#dancinglights').physics.resizePending)).toBe(true);
     const result = await page.evaluate(async () => {
       const v = document.querySelector('#dancinglights').physics;
+      // Measure the test viewport before drawing the independent pixel fixture.
+      // The continuous render loop may still have an outstanding resize event.
+      v.measure();
       const base = document.querySelector('meta[name="musical-lights-assets"]').content;
       const THREE = await import(new URL(`${base}physics/three.module.js`, document.baseURI));
       const width = v.canvas.width, height = v.canvas.height;

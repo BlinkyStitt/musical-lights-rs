@@ -901,6 +901,7 @@ test('flat source tops and narrow straight joins match independent visible heigh
     const v = document.querySelector('#dancinglights').physics;
     const base = document.querySelector('meta[name="musical-lights-assets"]').content;
     const THREE = await import(new URL(`${base}physics/three.module.js`, document.baseURI));
+    v.updateScene(performance.now());
     const scene = new THREE.Scene(); scene.add(new THREE.AmbientLight(0xffffff, 1));
     const camera = new THREE.OrthographicCamera(-.028, .028, .4, -.4, .01, 10);
     camera.position.set(.6, .4, 2); camera.lookAt(.6, .4, 0); camera.updateMatrixWorld();
@@ -932,12 +933,12 @@ test('flat source tops and narrow straight joins match independent visible heigh
       v.renderer.setRenderTarget(null); target.dispose();
     }
   });
+  await info.attach('joined-top-pixels.json', { body: JSON.stringify(samples), contentType: 'application/json' });
   expect(samples.cuts).toEqual([-.025, -.024, .024, .025]); expect(samples.triangles).toBe(24);
   for (const sample of samples.rows) {
     expect(sample.below, JSON.stringify(sample)).toBeGreaterThan(60);
     expect(sample.above, JSON.stringify(sample)).toBe(0);
   }
-  await info.attach('joined-top-pixels.json', { body: JSON.stringify(samples), contentType: 'application/json' });
 });
 
 for (const route of ['/', '/advanced/']) test(`shared camera sliders persist, synchronize WASD and reset on ${route}`, async ({ page }) => {
