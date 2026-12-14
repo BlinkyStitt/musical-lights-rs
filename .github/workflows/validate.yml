@@ -302,7 +302,7 @@ jobs:
   gpu-browsers:
     name: Package GPU browser binaries
     needs: plan
-    if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
+    if: needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-kvm-musical-linux
     container:
       image: *playwright_image
@@ -326,7 +326,8 @@ jobs:
         id: package
         run: |
           set -euo pipefail
-          bundle="$GITHUB_WORKSPACE/gpu-browser-binaries.tar.gz"
+          mkdir -p "$GITHUB_WORKSPACE/.ci/gpu-browser-archive"
+          bundle="$GITHUB_WORKSPACE/.ci/gpu-browser-archive/gpu-browser-binaries.tar.gz"
           cd /ms-playwright
           shopt -s failglob
           browsers=(chromium-* chromium_headless_shell-* webkit-* ffmpeg-*)
@@ -337,7 +338,22 @@ jobs:
           echo "archive_sha=$(sha256sum "$bundle" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
           # Let download-artifact fetch four equally sized parts in parallel.
           split -n 4 -d "$bundle" "$GITHUB_WORKSPACE/gpu-browser-part-"
+      # Seed before GPU assignment, and on main for reuse by later PRs.
+      - name: Look up the exact GPU browser cache
+        id: browser-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: .ci/gpu-browser-archive/gpu-browser-binaries.tar.gz
+          key: gpu-browsers-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.package.outputs.archive_sha }}
+          lookup-only: true
+      - name: Cache the pinned GPU browser archive
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: .ci/gpu-browser-archive/gpu-browser-binaries.tar.gz
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v7.0.2
+        if: needs.plan.outputs.release != 'true'
         id: upload-00
         with:
           name: gpu-browser-part-00
@@ -347,6 +363,7 @@ jobs:
           overwrite: true
           if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
+        if: needs.plan.outputs.release != 'true'
         id: upload-01
         with:
           name: gpu-browser-part-01
@@ -356,6 +373,7 @@ jobs:
           overwrite: true
           if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
+        if: needs.plan.outputs.release != 'true'
         id: upload-02
         with:
           name: gpu-browser-part-02
@@ -365,6 +383,7 @@ jobs:
           overwrite: true
           if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
+        if: needs.plan.outputs.release != 'true'
         id: upload-03
         with:
           name: gpu-browser-part-03
@@ -404,7 +423,30 @@ jobs:
         env:
           PRODUCER_RUN: ${{ needs.plan.outputs.run_id || github.run_id }}
         run: python3 validation/ci.py unpack .ci/site "$PRODUCER_RUN"
+      - name: Restore the exact GPU browser cache
+        uses: actions/cache/restore@v6.1.0
+        env:
+          NODE_OPTIONS: --require "${{ github.workspace }}/validation/runner-network.cjs"
+        with:
+          path: .ci/gpu-browser-archive/gpu-browser-binaries.tar.gz
+          key: gpu-browsers-v1-${{ runner.os }}-${{ runner.arch }}-${{ needs.gpu-browsers.outputs.archive_sha }}
+      - name: Verify the GPU browser cache
+        id: browser-cache
+        env:
+          EXPECTED_SHA: ${{ needs.gpu-browsers.outputs.archive_sha }}
+        run: |
+          set -euo pipefail
+          archive=.ci/gpu-browser-archive/gpu-browser-binaries.tar.gz
+          if test -f "$archive" && printf '%s  %s\n' "$EXPECTED_SHA" "$archive" | sha256sum -c - >/dev/null 2>&1; then
+            echo 'hit=true' >> "$GITHUB_OUTPUT"
+            echo 'GPU browser cache: exact digest verified; skip artifact download'
+          else
+            rm -f "$archive"
+            echo 'hit=false' >> "$GITHUB_OUTPUT"
+            echo 'GPU browser cache: miss or invalid digest; use verified artifact fallback'
+          fi
       - name: Download browser bundle parts in parallel
+        if: steps.browser-cache.outputs.hit != 'true'
         uses: actions/download-artifact@v8.0.2
         env:
           NODE_OPTIONS: --require "${{ github.workspace }}/validation/runner-network.cjs"
@@ -419,7 +461,9 @@ jobs:
           set -euo pipefail
           parts=.ci/gpu-browser-archive
           archive="$parts/gpu-browser-binaries.tar.gz"
-          cat "$parts"/gpu-browser-part-{00,01,02,03} > "$archive"
+          if [ "${{ steps.browser-cache.outputs.hit }}" != true ]; then
+            cat "$parts"/gpu-browser-part-{00,01,02,03} > "$archive"
+          fi
           printf '%s  %s\n' "$EXPECTED_SHA" "$archive" | sha256sum -c -
           mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
           tar -xzf "$archive" -C "$PLAYWRIGHT_BROWSERS_PATH"
