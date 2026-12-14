@@ -98,7 +98,19 @@ def python_checks():
     return environment
 
 
+def build_leptos(directory):
+    cli_version("trunk", "0.22.0-beta.5")
+    cli_version("wasm-bindgen", "0.2.128")
+    cli_version("wasm-opt", f"version {BINARYEN_VERSION}")
+    run(["trunk", "build", "--locked", "--release"], directory)
+
+
 def validate(name):
+    if name == "site-build":
+        for package in ("physics", "worklet"):
+            run(["python3", "build.py"], ROOT / PACKAGES[package])
+        build_leptos(ROOT / PACKAGES["leptos"])
+        return
     if name == "python":
         python_checks()
         return
@@ -306,10 +318,7 @@ def validate(name):
                 cargo + ["clippy", "--locked", "--tests", "--", "-D", "warnings"],
                 directory,
             )
-            cli_version("trunk", "0.22.0-beta.5")
-            cli_version("wasm-bindgen", "0.2.128")
-            cli_version("wasm-opt", f"version {BINARYEN_VERSION}")
-            run(["trunk", "build", "--locked", "--release"], directory)
+            build_leptos(directory)
         elif name == "dioxus":
             cli_version("dx", "0.8.0-alpha.1")
             # Dioxus alpha.1 retains DWARF that its Binaryen cannot rewrite.
@@ -355,6 +364,7 @@ def main():
             *PACKAGES,
             *PHYSICS_PHASES,
             "firmware-tools",
+            "site-build",
             "python",
             "reference",
             "browser",
