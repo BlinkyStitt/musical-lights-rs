@@ -254,6 +254,16 @@ normal pinned installation/build path; test failures are never retried or ignore
 Closed same-repository PRs remove only their `refs/pull/<number>/merge` caches.
 They do not remove default-branch caches.
 
+The website build caches the Rust registry and each package target directory
+separately. Each archive retains the pinned toolchain, lockfile and source keys.
+This avoids one failed large transfer discarding every package's reusable build
+outputs. Main warms the complete validation build outputs in an independent
+workflow. Validation and release-only builds use separate cache profiles, so a
+release-only entry cannot hide missing Clippy outputs behind an exact cache hit.
+The warmer checks its exact event revision and does not gate Pages. Verify the
+restore logs and archive sizes; a lookup hit alone does not prove that a cache
+was restored.
+
 Temporary build and Pages artifacts last one day. Fully validated bundles last
 seven days, successful browser reports two days, and failed reports seven days.
 Website browser groups use the official Playwright 1.65.1 Noble image, pinned

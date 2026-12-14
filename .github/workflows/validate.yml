@@ -108,20 +108,11 @@ jobs:
         env:
           PRODUCER_RUN: ${{ needs.plan.outputs.run_id }}
         run: python3 validation/ci.py unpack .ci/site "$PRODUCER_RUN"
-      - name: Cache Rust dependencies and builds
+      - name: Cache pinned website Rust outputs
         if: needs.plan.outputs.reuse != 'true'
-        uses: actions/cache@v6.1.0
+        uses: ./.github/actions/cache-site-rust
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            musical-lights-physics/target
-            musical-lights-worklet/target
-            musical-leptos/target
-          key: site-rust-${{ runner.os }}-${{ runner.arch }}-nightly-2026-09-10-${{ hashFiles('musical-lights-physics/Cargo.lock', 'musical-lights-worklet/Cargo.lock', 'musical-leptos/Cargo.lock') }}-${{ hashFiles('musical-lights-core/**/*.rs', 'musical-lights-core/Cargo.toml', 'musical-lights-physics/**/*.rs', 'musical-lights-physics/Cargo.toml', 'musical-lights-worklet/**/*.rs', 'musical-lights-worklet/Cargo.toml', 'musical-leptos/**/*.rs', 'musical-leptos/Cargo.toml', '**/.cargo/**', '**/rust-toolchain*') }}
-          restore-keys: |
-            site-rust-${{ runner.os }}-${{ runner.arch }}-nightly-2026-09-10-${{ hashFiles('musical-lights-physics/Cargo.lock', 'musical-lights-worklet/Cargo.lock', 'musical-leptos/Cargo.lock') }}-
-            site-rust-${{ runner.os }}-${{ runner.arch }}-nightly-2026-09-10-
+          profile: ${{ needs.plan.outputs.release == 'true' && 'release' || 'validation' }}
       - name: Cache renderer package downloads
         if: needs.plan.outputs.reuse != 'true'
         uses: actions/cache@v6.1.0

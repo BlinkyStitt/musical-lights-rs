@@ -1,0 +1,62 @@
+name: Cache pinned website Rust outputs
+description: Restore the registry and separate package targets with the same pinned inputs.
+inputs:
+  profile:
+    description: Validation checks or release-only build outputs
+    default: validation
+runs:
+  using: composite
+  steps:
+    - name: Resolve Rust cache identities
+      id: rust-cache-keys
+      shell: bash
+      env:
+        CACHE_PROFILE: ${{ inputs.profile }}
+        CACHE_EXACT: ${{ runner.os }}-${{ runner.arch }}-nightly-2026-09-10-${{ hashFiles('musical-lights-physics/Cargo.lock', 'musical-lights-worklet/Cargo.lock', 'musical-leptos/Cargo.lock') }}-${{ hashFiles('musical-lights-core/**/*.rs', 'musical-lights-core/Cargo.toml', 'musical-lights-physics/**/*.rs', 'musical-lights-physics/Cargo.toml', 'musical-lights-worklet/**/*.rs', 'musical-lights-worklet/Cargo.toml', 'musical-leptos/**/*.rs', 'musical-leptos/Cargo.toml', 'musical-lights-physics/build.py', 'musical-lights-worklet/build.py', 'musical-leptos/Trunk.toml', 'validation/validate.py', 'validation/install_tools.py', '.github/actions/cache-site-rust/action.yml', '**/.cargo/**', '**/rust-toolchain*') }}
+        CACHE_LOCKS: ${{ runner.os }}-${{ runner.arch }}-nightly-2026-09-10-${{ hashFiles('musical-lights-physics/Cargo.lock', 'musical-lights-worklet/Cargo.lock', 'musical-leptos/Cargo.lock') }}-
+        CACHE_TOOLCHAIN: ${{ runner.os }}-${{ runner.arch }}-nightly-2026-09-10-
+      run: |
+        case "$CACHE_PROFILE" in
+          validation|release) ;;
+          *) echo 'Unknown website Rust cache profile' >&2; exit 1 ;;
+        esac
+        printf 'exact=%s-%s\nlocks=%s-%s\ntoolchain=%s-%s\n' \
+          "$CACHE_PROFILE" "$CACHE_EXACT" "$CACHE_PROFILE" "$CACHE_LOCKS" \
+          "$CACHE_PROFILE" "$CACHE_TOOLCHAIN" >> "$GITHUB_OUTPUT"
+    - name: Cache Rust registry dependencies and builds
+      uses: actions/cache@v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+        key: site-rust-v2-registry-${{ steps.rust-cache-keys.outputs.exact }}
+        restore-keys: |
+          site-rust-v2-registry-${{ steps.rust-cache-keys.outputs.locks }}
+          site-rust-v2-registry-${{ steps.rust-cache-keys.outputs.toolchain }}
+    - name: Cache Rust physics dependencies and builds
+      uses: actions/cache@v6.1.0
+      with:
+        path: |
+          musical-lights-physics/target
+        key: site-rust-v2-physics-${{ steps.rust-cache-keys.outputs.exact }}
+        restore-keys: |
+          site-rust-v2-physics-${{ steps.rust-cache-keys.outputs.locks }}
+          site-rust-v2-physics-${{ steps.rust-cache-keys.outputs.toolchain }}
+    - name: Cache Rust worklet dependencies and builds
+      uses: actions/cache@v6.1.0
+      with:
+        path: |
+          musical-lights-worklet/target
+        key: site-rust-v2-worklet-${{ steps.rust-cache-keys.outputs.exact }}
+        restore-keys: |
+          site-rust-v2-worklet-${{ steps.rust-cache-keys.outputs.locks }}
+          site-rust-v2-worklet-${{ steps.rust-cache-keys.outputs.toolchain }}
+    - name: Cache Rust leptos dependencies and builds
+      uses: actions/cache@v6.1.0
+      with:
+        path: |
+          musical-leptos/target
+        key: site-rust-v2-leptos-${{ steps.rust-cache-keys.outputs.exact }}
+        restore-keys: |
+          site-rust-v2-leptos-${{ steps.rust-cache-keys.outputs.locks }}
+          site-rust-v2-leptos-${{ steps.rust-cache-keys.outputs.toolchain }}
