@@ -1,6 +1,6 @@
 import { clickControlAtHitPoint } from '../control-input.mjs';
 import { test, expect } from '@playwright/test';
-import { closeFullscreenSettings, openFullscreenSettings, normalView, physicsReady, physicsState, syntheticAudio } from '../physics-state.mjs';
+import { normalView, physicsReady, physicsState, syntheticAudio } from '../physics-state.mjs';
 
 // Synthetic readings model each platform's native convention; they do not
 // certify physical sensors or permission prompts on a phone.
@@ -146,19 +146,28 @@ for (const path of ['/', '/advanced/']) {
     const motion = page.getByRole('checkbox', { name: 'Phone motion', exact: true });
     const status = page.locator('.motion-status');
     const rotate = page.locator('.rotate-display');
+    const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+    const openSettings = async () => {
+      await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Settings', exact: true }));
+      await expect(settings).toBeVisible();
+    };
+    const closeSettings = async () => {
+      await clickControlAtHitPoint(page, page.getByRole('button', { name: 'Close settings', exact: true }));
+      await expect(settings).not.toBeVisible();
+    };
     const setChecked = async (control, checked) => {
       if (await control.isChecked() !== checked) await clickControlAtHitPoint(page, control);
       await expect(control).toBeChecked({ checked });
     };
-    await openFullscreenSettings(page); await setChecked(motion, true);
+    await openSettings(); await setChecked(motion, true);
     await expect(status).toHaveAttribute('data-state', 'requesting');
     await expect(motion).toBeEnabled();
-    await closeFullscreenSettings(page); await clickControlAtHitPoint(page, rotate);
+    await closeSettings(); await clickControlAtHitPoint(page, rotate);
     await page.evaluate(() => resolveMotion.splice(0).forEach(resolve => resolve('denied')));
     await expect(status).toHaveAttribute('data-state', 'denied');
     await expect(status).toContainText('Allow Motion & Orientation for this site');
     await expect(rotate).toHaveAccessibleName('Rotate view clockwise, current rotation 90 degrees');
-    await openFullscreenSettings(page); await setChecked(motion, true);
+    await openSettings(); await setChecked(motion, true);
     await expect(status).toHaveAttribute('data-state', 'requesting');
     // Listening can stop while motion permission is pending, then motion can
     // stop too. A late grant must not attach sensor listeners.
@@ -167,16 +176,16 @@ for (const path of ['/', '/advanced/']) {
     await setChecked(motion, false);
     await page.evaluate(() => resolveMotion.splice(0).forEach(resolve => resolve('granted')));
     await expect(status).toHaveAttribute('data-state', 'off');
-    await closeFullscreenSettings(page); await clickControlAtHitPoint(page, rotate);
+    await closeSettings(); await clickControlAtHitPoint(page, rotate);
     const emit = () => page.evaluate(() => window.dispatchEvent(Object.assign(new Event('devicemotion'), {
       acceleration: { x: 3, y: -4, z: 7 }, accelerationIncludingGravity: { x: 3, y: 5.81, z: 9 },
     })));
     await emit();
     expect(await page.evaluate(() => document.querySelector('#dancinglights').physics.motion.readings.motionEvents)).toBe(0);
-    await openFullscreenSettings(page); await setChecked(motion, true);
+    await openSettings(); await setChecked(motion, true);
     await page.evaluate(() => resolveMotion.splice(0).forEach(resolve => resolve('granted')));
     await expect(status).toHaveAttribute('data-state', 'waiting');
-    await closeFullscreenSettings(page); await clickControlAtHitPoint(page, rotate); await emit();
+    await closeSettings(); await clickControlAtHitPoint(page, rotate); await emit();
     await expect(status).toHaveAttribute('data-state', 'active');
     for (const hidden of [true, false]) {
       await page.evaluate(hidden => {
@@ -189,7 +198,7 @@ for (const path of ['/', '/advanced/']) {
     await emit(); await clickControlAtHitPoint(page, rotate);
     await expect(rotate).toHaveAccessibleName('Rotate view clockwise, current rotation 0 degrees');
     await expect(status).toHaveAttribute('data-state', 'active');
-    await openFullscreenSettings(page); await setChecked(motion, false);
+    await openSettings(); await setChecked(motion, false);
     await emit();
     expect(await page.evaluate(() => {
       const v = document.querySelector('#dancinglights').physics;
