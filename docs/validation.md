@@ -342,8 +342,8 @@ hardware WebGL2 renderer. It fails if the browser selects software rendering.
 GitHub runs the complete software browser suite and one hardware GPU job for
 each fresh website validation. The Musical Lights runner pool accepts only
 qualified Intel or NVIDIA nodes.
-Chromium startup also rejects non-NVIDIA renderers in CI. Local hardware
-validation still accepts the host GPU.
+Chromium startup also rejects renderers outside those two vendors in CI.
+Local hardware validation still accepts the host GPU.
 The hardware GPU job must pass before the website barrier can succeed or its
 artifact can be reused. `python3 validation/validate.py browser`
 remains available to run the full software browser suite locally.
