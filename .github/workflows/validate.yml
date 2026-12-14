@@ -222,8 +222,8 @@ jobs:
     if: needs.plan.outputs.release != 'true' && needs.plan.outputs.site_required == 'true' && needs.plan.outputs.reuse != 'true'
     runs-on: ski-kvm-musical-browser-four-cpu
     env:
-      # Leave CPU time for audio and physics while WebKit renders in software.
-      LP_NUM_THREADS: '1'
+      # The four-CPU job has room for two Mesa threads alongside audio and physics.
+      LP_NUM_THREADS: '2'
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
       options: --init --ipc=host --user 1002:1002

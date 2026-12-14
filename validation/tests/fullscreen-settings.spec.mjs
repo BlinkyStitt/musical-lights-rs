@@ -157,9 +157,10 @@ for (const path of ['/', '/advanced/']) {
       }
       expect(covered.equals(uncovered), 'bottom-half pixels remain visible through the modal backdrop').toBe(true);
       const selectors = ['.listening-toggle', '.identify-song', '.motion-button', '.scroll-lights', '.camera-rotation', '.camera-zoom', '.camera-x', '.camera-y', '.depth-slider', '.ball-count', '.small-ball', '.big-ball', '.display-controls > summary'];
-      // Observe each control after its real scroll, in one browser call. Keep
-      // visibility and modal ownership checks for every original selector.
-      for (const [selector, ratio] of Object.entries(await scrollingIntersections(page, selectors))) {
+      // Verify each control with IntersectionObserver. A single scroll can
+      // reveal several controls, so avoid waiting for a frame per control.
+      const visible = await scrollingIntersections(page, selectors, { checkVisibleTogether: true });
+      for (const [selector, ratio] of Object.entries(visible)) {
         expect(ratio, `${selector} intersects the viewport`).toBeGreaterThan(0);
       }
       if (!await page.locator('.audio-tuning').evaluate(n => n.closest('details').open)) await page.getByText('Audio response & readouts', { exact: true }).click();
@@ -180,7 +181,6 @@ for (const path of ['/', '/advanced/']) {
         return { same: v.worker === modalIdentity.worker && v.renderer === modalIdentity.renderer && document.querySelector('.camera-zoom') === modalIdentity.zoom && card.querySelector('.listening-toggle') === modalIdentity.controls,
           scroll: card.scrollTop, requests: micRequests, geometry: { x: box.x, y: box.y, width: box.width, height: box.height, enclosure: v.input[32] } };
       })).toEqual({ same: true, scroll: 0, requests: 1, geometry: before });
-      await page.screenshot({ path: info.outputPath(`modal-${viewport.width}.png`) });
       await page.keyboard.press('Escape');
       await expect(dialog).not.toBeVisible();
       await expect(page.locator('.audio-card')).toHaveAttribute('data-expanded', '');
