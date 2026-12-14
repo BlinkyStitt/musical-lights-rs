@@ -49,6 +49,13 @@ off). The validation gate requires the GPU job and all three measured cases
 to pass against the same verified build. The ordinary browser inventory excludes
 the long GPU-only cases.
 One worker, zero retries and serial startup/crash checks remain in both configs.
+Linux software browser jobs also set `LP_NUM_THREADS=1`. Mesa's default uses
+the visible core count, which can exceed the guest's two-CPU quota. One
+llvmpipe rendering thread leaves CPU time for audio and physics. This changes
+the CI driver thread pool; it does not change application rendering, scene
+settings, test coverage or timing limits. See the
+[Mesa setting](https://docs.mesa3d.org/envvars.html#envvar-LP_NUM_THREADS).
+
 Each routine case uses the `standard` profile: 15 seconds of warmup followed by
 120 seconds of measurement. The shared timing contract controls the collector,
 deadline, report metadata and numeric gate. At least 119,000 ms of submitted
