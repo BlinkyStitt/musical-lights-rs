@@ -473,6 +473,7 @@ jobs:
         with:
           tool: just
       - name: Install GPU browser test dependencies
+        id: gpu-tools
         working-directory: validation
         env:
           NODE_OPTIONS: --require "${{ github.workspace }}/validation/runner-network.cjs"
@@ -485,12 +486,13 @@ jobs:
           NODE_OPTIONS: --require "${{ github.workspace }}/validation/runner-network.cjs"
         run: just validate-gpu-checks
       - name: Collect active-gap transition and latency evidence
-        if: ${{ !cancelled() && steps.gpu-site.outcome == 'success' }}
+        id: active-gap
+        if: ${{ !cancelled() && steps.gpu-site.outcome == 'success' && steps.gpu-tools.outcome == 'success' }}
         env:
           NODE_OPTIONS: --require "${{ github.workspace }}/validation/runner-network.cjs"
         run: just validate-active-gap-evidence
       - uses: actions/upload-artifact@v7.0.2
-        if: always()
+        if: ${{ always() && (steps.active-gap.outcome == 'success' || steps.active-gap.outcome == 'failure') }}
         env:
           NODE_OPTIONS: --require "${{ github.workspace }}/validation/runner-network.cjs"
         with:
@@ -502,7 +504,7 @@ jobs:
           if-no-files-found: error
       - name: Time tilt lighting on the hardware runner
         id: tilt-hardware
-        if: ${{ !cancelled() && steps.gpu-site.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.gpu-site.outcome == 'success' && steps.gpu-tools.outcome == 'success' }}
         env:
           DEBUG: pw:browser
         run: |
