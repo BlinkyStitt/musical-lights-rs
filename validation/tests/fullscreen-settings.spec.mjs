@@ -623,6 +623,9 @@ for (const path of ['/', '/advanced/']) {
     await syntheticAudio(page);
     await page.addInitScript(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: false }); });
     await page.goto(origin + path); await physicsReady(page); await normalView(page);
+    // The worker can advance before the renderer registers the first scene draw.
+    await expect.poll(() => page.evaluate(() =>
+      document.querySelector('#dancinglights').physics.renderer.info.memory.geometries)).toBe(5);
     await page.evaluate(() => {
       const v = document.querySelector('#dancinglights').physics;
       window.ballScene = { balls: v.balls, bars: v.bars, canvas: v.canvas, worker: v.worker, geometries: v.renderer.info.memory.geometries };
