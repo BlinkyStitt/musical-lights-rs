@@ -44,7 +44,7 @@ jobs:
         run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-python@v7.0.0
         with:
-          python-version: '3.14.7'
+          python-version: '3.14.11'
       - run: python3 -m pip install uv==0.10.5
       - run: python3 validation/validate.py firmware-tools
   changes:

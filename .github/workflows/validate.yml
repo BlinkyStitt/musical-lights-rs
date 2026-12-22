@@ -204,7 +204,7 @@ jobs:
             reference-v2-${{ runner.os }}-${{ runner.arch }}-nightly-2026-09-10-${{ hashFiles('Cargo.lock') }}-
       - uses: actions/setup-python@v7.0.0
         with:
-          python-version: '3.14.7'
+          python-version: '3.14.11'
       - name: Install locked reference environment tool
         run: python3 -m pip install uv==0.10.5
       - name: Cache locked Python downloads
@@ -246,7 +246,7 @@ jobs:
           path: .ci/site
       - uses: actions/setup-python@v7.0.0
         with:
-          python-version: '3.14.7'
+          python-version: '3.14.11'
       - run: python3 validation/ci.py unpack .ci/site "$GITHUB_RUN_ID"
       - uses: actions/setup-node@v7.1.0
         with:

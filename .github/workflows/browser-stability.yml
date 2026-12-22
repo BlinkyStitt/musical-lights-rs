@@ -108,7 +108,7 @@ jobs:
           path: .ci/site
       - uses: actions/setup-python@v7.0.0
         with:
-          python-version: '3.14.7'
+          python-version: '3.14.11'
       - name: Verify the exact source and compiled bytes
         env:
           PRODUCER_RUN: ${{ needs.source.outputs.run_id }}
