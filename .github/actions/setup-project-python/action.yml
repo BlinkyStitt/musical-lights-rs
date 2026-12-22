@@ -1,11 +1,17 @@
 name: Set up project Python
 description: Restore the pinned CPython tool cache and verify the interpreter for this runner.
+inputs:
+  version:
+    description: Exact project CPython version.
+    default: '3.14.11'
 runs:
   using: composite
   steps:
     - name: Identify the Python cache
       id: runtime
       shell: bash
+      env:
+        PROJECT_PYTHON_VERSION: ${{ inputs.version }}
       run: |
         set -euo pipefail
         test -n "$RUNNER_TOOL_CACHE"
@@ -14,24 +20,26 @@ runs:
           getconf GNU_LIBC_VERSION
           printf '%s\n' "$RUNNER_TOOL_CACHE"
         } | sha256sum | cut -d ' ' -f 1)
-        echo 'version=3.14.11' >> "$GITHUB_OUTPUT"
-        echo "path=$RUNNER_TOOL_CACHE/Python/3.14.11" >> "$GITHUB_OUTPUT"
-        echo "key=musical-cpython-v1-${RUNNER_OS}-${RUNNER_ARCH}-$fingerprint-3.14.11" >> "$GITHUB_OUTPUT"
+        echo "path=$RUNNER_TOOL_CACHE/Python/$PROJECT_PYTHON_VERSION" >> "$GITHUB_OUTPUT"
+        echo "key=musical-cpython-v1-${RUNNER_OS}-${RUNNER_ARCH}-$fingerprint-$PROJECT_PYTHON_VERSION" >> "$GITHUB_OUTPUT"
     - name: Restore the interpreter
       id: cache
+      if: steps.runtime.outputs.key != '' && steps.runtime.outputs.path != ''
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.runtime.outputs.path }}
         key: ${{ steps.runtime.outputs.key }}
     - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
       with:
-        python-version: ${{ steps.runtime.outputs.version }}
+        python-version: ${{ inputs.version }}
     - name: Verify CPython
       shell: bash
+      env:
+        PROJECT_PYTHON_VERSION: ${{ inputs.version }}
       run: |
-        python3 -I -c 'import platform,sys; sys.exit(0 if platform.python_implementation() == "CPython" and platform.python_version() == sys.argv[1] else "Unexpected Python runtime")' '${{ steps.runtime.outputs.version }}'
+        python3 -I -c 'import platform,sys; sys.exit(0 if platform.python_implementation() == "CPython" and platform.python_version() == sys.argv[1] else "Unexpected Python runtime")' "$PROJECT_PYTHON_VERSION"
     - name: Save the interpreter
-      if: steps.cache.outputs.cache-hit != 'true'
+      if: steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.runtime.outputs.path }}
