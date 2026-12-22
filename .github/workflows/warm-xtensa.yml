@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/actions/setup-xtensa/action.yml'
+      - '.github/actions/setup-project-python/action.yml'
       - '.github/workflows/warm-xtensa.yml'
       - 'validation/install_tools.py'
   workflow_dispatch:

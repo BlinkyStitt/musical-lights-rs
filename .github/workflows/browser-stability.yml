@@ -106,9 +106,7 @@ jobs:
           run-id: ${{ needs.source.outputs.run_id }}
           github-token: ${{ github.token }}
           path: .ci/site
-      - uses: actions/setup-python@v7.0.0
-        with:
-          python-version: '3.14.7'
+      - uses: ./.github/actions/setup-project-python
       - name: Verify the exact source and compiled bytes
         env:
           PRODUCER_RUN: ${{ needs.source.outputs.run_id }}
