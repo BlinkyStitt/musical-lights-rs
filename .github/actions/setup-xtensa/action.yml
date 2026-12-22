@@ -7,9 +7,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v7.0.0
-      with:
-        python-version: '3.14.11'
+    - uses: ./.github/actions/setup-project-python
     - run: python3 validation/install_tools.py rust
       shell: bash
     - name: Install host Rust and linker

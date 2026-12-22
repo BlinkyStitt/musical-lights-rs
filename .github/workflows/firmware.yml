@@ -15,6 +15,7 @@ on:
       - 'validation/tooling/**'
       - '.github/workflows/firmware.yml'
       - '.github/actions/setup-xtensa/**'
+      - '.github/actions/setup-project-python/**'
       - '**/.cargo/**'
       - '**/rust-toolchain*'
       - 'musical-feather-m0/**'
@@ -42,9 +43,7 @@ jobs:
           ref: ${{ github.sha }}
       - name: Verify the exact event revision
         run: test "$(git -c safe.directory="$GITHUB_WORKSPACE" rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: actions/setup-python@v7.0.0
-        with:
-          python-version: '3.14.11'
+      - uses: ./.github/actions/setup-project-python
       - run: python3 -m pip install uv==0.10.5
       - run: python3 validation/validate.py firmware-tools
   changes:
