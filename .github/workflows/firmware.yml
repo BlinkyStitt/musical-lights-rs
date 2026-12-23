@@ -65,7 +65,7 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ski-kvm-musical-linux
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.rust_matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -101,7 +101,7 @@ jobs:
       contents: read
     runs-on: ski-kvm-musical-linux
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.esp_matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1

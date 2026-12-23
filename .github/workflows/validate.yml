@@ -232,7 +232,7 @@ jobs:
       group: site-browser-${{ matrix.name }}-${{ github.ref }}
       cancel-in-progress: true
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.browser_matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
