@@ -17,6 +17,7 @@ runs:
       run: |
         set -euo pipefail
         test "$RUNNER_TOOL_CACHE" = /__w/_tool
+        test "$RUNNER_ARCH" = X64
         . /etc/os-release
         test "$ID:$VERSION_ID:$(getconf GNU_LIBC_VERSION)" = 'ubuntu:24.04:glibc 2.39'
     - name: Identify the host Python cache
@@ -56,8 +57,25 @@ runs:
       shell: bash
       env:
         PROJECT_PYTHON_VERSION: ${{ inputs.version }}
+        CACHE_LAYOUT: ${{ inputs.cache-layout }}
       run: |
-        python3 -I -c 'import platform,sys; sys.exit(0 if platform.python_implementation() == "CPython" and platform.python_version() == sys.argv[1] else "Unexpected Python runtime")' "$PROJECT_PYTHON_VERSION"
+        set -euo pipefail
+        python=python3
+        if [[ "$CACHE_LAYOUT" == noble-container ]]; then
+          interpreter="$RUNNER_TOOL_CACHE/Python/$PROJECT_PYTHON_VERSION/x64"
+          mkdir -p "$GITHUB_WORKSPACE/.ci"
+          python="$GITHUB_WORKSPACE/.ci/browser-python"
+          printf '#!/bin/bash\nexport LD_LIBRARY_PATH=%q${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\nexec %q "$@"\n' \
+            "$interpreter/lib" "$interpreter/bin/python3" > "$python"
+          chmod 0700 "$python"
+        fi
+        "$python" -I -c '
+        import platform, sys
+        actual = platform.python_implementation(), platform.python_version()
+        if actual != ("CPython", sys.argv[1]):
+            sys.exit(f"Unexpected Python runtime: {sys.executable} {actual}")
+        print(f"Verified {actual[0]} {actual[1]} at {sys.executable}")
+        ' "$PROJECT_PYTHON_VERSION"
     - name: Save the interpreter
       if: steps.cache.outcome == 'success' && steps.cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
