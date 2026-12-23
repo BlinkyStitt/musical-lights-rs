@@ -42,9 +42,9 @@ jobs:
         if: steps.ci-tools.outputs.cache-hit != 'true'
       - run: .tools/bin/actionlint .github/workflows/*.yml
         if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-      - run: python3 -m unittest discover -s validation/tooling -v
+      - run: python3 -m unittest discover -f -s validation/tooling -v
         if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-      - run: python3 -m unittest discover -s validation/notification_tests -v
+      - run: python3 -m unittest discover -f -s validation/notification_tests -v
         if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       - name: Resolve exact validated source tree
         id: plan
@@ -232,7 +232,7 @@ jobs:
       group: site-browser-${{ matrix.name }}-${{ github.ref }}
       cancel-in-progress: true
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix: ${{ fromJSON(needs.plan.outputs.browser_matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -264,7 +264,7 @@ jobs:
           python3 validation/ci.py browser-list .ci/site/inventory.json "$BROWSER_GROUP" .ci/browser-tests.txt
           cd validation
           read -r -a projects <<< "$PROJECTS"
-          npx playwright test --test-list ../.ci/browser-tests.txt "${projects[@]}" --reporter=list,./browser-process-reporter.mjs,json
+          npx playwright test --max-failures=1 --test-list ../.ci/browser-tests.txt "${projects[@]}" --reporter=list,./browser-process-reporter.mjs,json
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
