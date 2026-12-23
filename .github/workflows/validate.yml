@@ -499,7 +499,7 @@ jobs:
         env:
           ACTIVE_GAP_PROFILE: standard
           NODE_OPTIONS: --require "${{ github.workspace }}/validation/runner-network.cjs"
-        run: just validate-gpu-checks
+        run: just validate-gpu-checks --max-failures=1
       - name: Collect active-gap transition and latency evidence
         id: active-gap
         if: ${{ !cancelled() && steps.gpu-site.outcome == 'success' && steps.gpu-tools.outcome == 'success' }}
