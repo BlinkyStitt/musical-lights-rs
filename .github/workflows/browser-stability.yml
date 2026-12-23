@@ -106,11 +106,19 @@ jobs:
           run-id: ${{ needs.source.outputs.run_id }}
           github-token: ${{ github.token }}
           path: .ci/site
-      - uses: ./.github/actions/setup-project-python
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci/workflow-tools
+          persist-credentials: false
+          sparse-checkout: .github/actions/setup-project-python
+      - uses: ./.ci/workflow-tools/.github/actions/setup-project-python
+        with:
+          cache-layout: noble-container
       - name: Verify the exact source and compiled bytes
         env:
           PRODUCER_RUN: ${{ needs.source.outputs.run_id }}
-        run: python3 validation/ci.py unpack .ci/site "$PRODUCER_RUN"
+        run: .ci/browser-python validation/ci.py unpack .ci/site "$PRODUCER_RUN"
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '26.12.1'
@@ -125,7 +133,8 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/report.json
           DEBUG: pw:browser
         run: |
-          python3 -c 'import os; assert int(os.environ["REPETITIONS"]) in (1, 5, 10, 20, 50)'
+          python="$GITHUB_WORKSPACE/.ci/browser-python"
+          "$python" -c 'import os; assert int(os.environ["REPETITIONS"]) in (1, 5, 10, 20, 50)'
           selection=()
           case "$SCENARIO" in
             rotation-clock)
@@ -139,7 +148,7 @@ jobs:
             rotation-group|webkit-group)
               test "$REPETITIONS" -le 10
               if [ "$SCENARIO" = rotation-group ]; then group=chromium-5; else group=webkit-2; fi
-              python3 validation/ci.py browser-list .ci/site/inventory.json "$group" .ci/browser-tests.txt
+              "$python" validation/ci.py browser-list .ci/site/inventory.json "$group" .ci/browser-tests.txt
               selection=(--test-list ../.ci/browser-tests.txt)
               ;;
             *) exit 1 ;;
@@ -148,9 +157,9 @@ jobs:
           cd validation
           PLAYWRIGHT_JSON_OUTPUT_NAME=../.ci/stability-inventory.json npx playwright test --config playwright.config.mjs "${selection[@]}" --list --reporter=json
           if [ "$SCENARIO" = rotation-clock ] || [ "$SCENARIO" = webkit-startup ]; then
-            python3 -c 'import json; from pathlib import Path; from ci import test_cases; assert len(test_cases(json.loads(Path("../.ci/stability-inventory.json").read_text()))) == 1'
+            "$python" -c 'import json; from pathlib import Path; from ci import test_cases; assert len(test_cases(json.loads(Path("../.ci/stability-inventory.json").read_text()))) == 1'
           else
-            python3 -c 'import json; from pathlib import Path; from ci import test_cases; assert len(test_cases(json.loads(Path("../.ci/stability-inventory.json").read_text()))) == len(Path("../.ci/browser-tests.txt").read_text().splitlines())'
+            "$python" -c 'import json; from pathlib import Path; from ci import test_cases; assert len(test_cases(json.loads(Path("../.ci/stability-inventory.json").read_text()))) == len(Path("../.ci/browser-tests.txt").read_text().splitlines())'
           fi
           npx playwright test --config playwright.config.mjs "${selection[@]}" --repeat-each "$REPETITIONS" --workers 1 --retries 0 --reporter=list,./browser-process-reporter.mjs,json
       - uses: actions/upload-artifact@v7.0.2

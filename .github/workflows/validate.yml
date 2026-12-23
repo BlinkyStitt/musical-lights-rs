@@ -243,7 +243,9 @@ jobs:
           artifact-ids: ${{ needs.web.outputs.artifact_id }}
           path: .ci/site
       - uses: ./.github/actions/setup-project-python
-      - run: python3 validation/ci.py unpack .ci/site "$GITHUB_RUN_ID"
+        with:
+          cache-layout: noble-container
+      - run: .ci/browser-python validation/ci.py unpack .ci/site "$GITHUB_RUN_ID"
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: '26.12.1'
@@ -261,7 +263,7 @@ jobs:
         run: |
           node -e 'console.log("Available parallelism:", require("node:os").availableParallelism())'
           if [[ -r /sys/fs/cgroup/cpu.max ]]; then cat /sys/fs/cgroup/cpu.max; fi
-          python3 validation/ci.py browser-list .ci/site/inventory.json "$BROWSER_GROUP" .ci/browser-tests.txt
+          .ci/browser-python validation/ci.py browser-list .ci/site/inventory.json "$BROWSER_GROUP" .ci/browser-tests.txt
           cd validation
           read -r -a projects <<< "$PROJECTS"
           npx playwright test --test-list ../.ci/browser-tests.txt "${projects[@]}" --reporter=list,./browser-process-reporter.mjs,json
