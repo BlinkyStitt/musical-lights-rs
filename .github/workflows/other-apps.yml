@@ -116,7 +116,7 @@ jobs:
       - run: python3 validation/install_tools.py demos
         if: steps.demo-tools.outputs.cache-hit != 'true'
       - run: python3 validation/validate.py dioxus wasm
-      - run: cd validation && npm ci --ignore-scripts && npx playwright install chromium && npm run test:demos
+      - run: cd validation && npm ci --ignore-scripts && npx playwright install chromium && npm run test:demos -- --max-failures=1
         env:
           DEBUG: pw:browser
       - uses: actions/upload-artifact@v7.0.2
