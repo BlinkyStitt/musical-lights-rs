@@ -64,7 +64,7 @@ jobs:
         run: |
           cargo fmt --manifest-path musical-recognition-worker/Cargo.toml --check
           export PATH="$PWD/.tools/bin:$PATH"
-          cargo nextest run --locked --no-fail-fast --manifest-path musical-recognition-worker/Cargo.toml
+          cargo nextest run --locked --manifest-path musical-recognition-worker/Cargo.toml
           cargo clippy --locked --manifest-path musical-recognition-worker/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
       - name: Build deployment bundle without credentials
         run: npm --prefix musical-recognition-worker run deploy -- --dry-run
