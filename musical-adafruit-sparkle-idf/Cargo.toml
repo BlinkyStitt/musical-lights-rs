@@ -32,7 +32,7 @@ experimental = ["esp-idf-svc/experimental"]
 base64 = "=0.22.1"
 crc = "=3.4.0"
 palette = { version = "=0.7.7", default-features = false, features = ["std"] }
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 musical-lights-core = { path = "../musical-lights-core", default-features = false, features = [
     "alloc", "std", "log"
 ] }
