@@ -33,7 +33,7 @@ jobs:
             --user "$(id -u):$(id -g)" --env HOME=/tmp \
             --tmpfs /tmp:rw,mode=1777 \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/source,readonly" \
-            "$TRIVY_IMAGE" fs --cache-dir /tmp/trivy-cache \
+            "$TRIVY_IMAGE" fs --include-dev-deps --cache-dir /tmp/trivy-cache \
             --no-progress --disable-telemetry --skip-version-check --offline-scan \
             --scanners vuln,misconfig,secret --skip-dirs /source/.git \
             --format json --exit-code 0 --timeout 8m /source > "$report"
