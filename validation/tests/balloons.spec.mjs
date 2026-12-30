@@ -284,15 +284,20 @@ test('pointer and device inputs apply recorded forces and reduced motion reduces
   await syntheticAudio(page); await page.goto(url);
   await page.evaluate(() => { Object.defineProperty(DeviceOrientationEvent, 'requestPermission', { value: async () => { throw new Error('Tilt unavailable'); } }); });
   await startFrozen(page);
-  await page.evaluate(() => {
+  // A sensor sample expires after 150 ms. Send fresh samples and check the
+  // worker response on animation frames so a slow runner can see the response.
+  await page.waitForFunction(() => {
+    const view = document.querySelector('#dancinglights').physics;
+    const { current: state, layout } = view;
+    const count = state[layout[30]];
+    let movingRight = 0;
+    for (let i = 0; i < count; i++) {
+      if (state[3 + i * layout[8] + 9] > .05) movingRight++;
+    }
+    if (view.input[24] > 0 && movingRight > count / 3) return true;
     window.dispatchEvent(Object.assign(new Event('devicemotion'), { acceleration: { x: -8, y: 0, z: 0 } }));
-  });
-  // Preserve the original requirement that more than a third respond, without
-  // coupling a sensor check to a historical particle count.
-  await expect.poll(async () => {
-    const { balls } = await physicsState(page);
-    return balls.filter(b => b.velocity[0] > .05).length / balls.length;
-  }).toBeGreaterThan(1 / 3);
+    return false;
+  }, null, { timeout: 5000 });
   await page.locator('canvas').scrollIntoViewIfNeeded();
   // Pointer coordinates use the scene bounds cached by the scroll listener.
   await expect.poll(() => page.evaluate(() => {
