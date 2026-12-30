@@ -284,15 +284,21 @@ test('pointer and device inputs apply recorded forces and reduced motion reduces
   await syntheticAudio(page); await page.goto(url);
   await page.evaluate(() => { Object.defineProperty(DeviceOrientationEvent, 'requestPermission', { value: async () => { throw new Error('Tilt unavailable'); } }); });
   await startFrozen(page);
-  await page.evaluate(() => {
-    window.dispatchEvent(Object.assign(new Event('devicemotion'), { acceleration: { x: -8, y: 0, z: 0 } }));
+  await expect(page.locator('.motion-status')).toHaveAttribute('data-state', 'waiting');
+  const motionTimer = await page.evaluate(() => {
+    const sendMotion = () => window.dispatchEvent(Object.assign(new Event('devicemotion'), { acceleration: { x: -8, y: 0, z: 0 } }));
+    sendMotion();
+    return window.setInterval(sendMotion, 20);
   });
-  // Preserve the original requirement that more than a third respond, without
-  // coupling a sensor check to a historical particle count.
-  await expect.poll(async () => {
-    const { balls } = await physicsState(page);
-    return balls.filter(b => b.velocity[0] > .05).length / balls.length;
-  }).toBeGreaterThan(1 / 3);
+  try {
+    // A single sample can expire before a busy renderer sends a worker pulse.
+    await expect.poll(async () => {
+      const { balls } = await physicsState(page);
+      return balls.filter(b => b.velocity[0] > .05).length / balls.length;
+    }).toBeGreaterThan(1 / 3);
+  } finally {
+    await page.evaluate(timer => window.clearInterval(timer), motionTimer);
+  }
   await page.locator('canvas').scrollIntoViewIfNeeded();
   // Pointer coordinates use the scene bounds cached by the scroll listener.
   await expect.poll(() => page.evaluate(() => {

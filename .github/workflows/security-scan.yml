@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pr-ci-security-scan.yml-${{ github.event_name }}-${{ (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') && github.event.pull_request.number || github.run_id }}
+  group: pr-ci-security-scan.yml-${{ github.event_name }}-${{ (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') && github.event.pull_request.number || (github.event_name == 'push' && github.ref_type == 'branch' && github.run_attempt == '1' && github.ref) || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
             --user "$(id -u):$(id -g)" --env HOME=/tmp \
             --tmpfs /tmp:rw,mode=1777 \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/source,readonly" \
-            "$TRIVY_IMAGE" fs --cache-dir /tmp/trivy-cache \
+            "$TRIVY_IMAGE" fs --include-dev-deps --cache-dir /tmp/trivy-cache \
             --no-progress --disable-telemetry --skip-version-check --offline-scan \
             --scanners vuln,misconfig,secret --skip-dirs /source/.git \
             --format json --exit-code 0 --timeout 8m /source > "$report"
