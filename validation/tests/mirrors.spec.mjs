@@ -942,6 +942,8 @@ test('flat source tops and narrow straight joins match independent visible heigh
 });
 
 for (const route of ['/', '/advanced/']) test(`shared camera sliders persist, synchronize WASD and reset on ${route}`, async ({ page }) => {
+  // The persistence checks initialize WebGL on three page loads.
+  test.setTimeout(60000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(origin + route); await normal(page);
   // Mobile starts expanded. Finish that intentional layout transition before
