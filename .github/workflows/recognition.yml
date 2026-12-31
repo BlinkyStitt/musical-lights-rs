@@ -71,7 +71,9 @@ jobs:
       - name: Test compiled Worker with fake AudD
         run: npm --prefix musical-recognition-worker test
   required:
-    name: Required recognition checks
+    name: >-
+      ${{ github.event_name == 'pull_request' && 'Required recognition checks'
+          || 'Recognition checks (push or manual)' }}
     needs: [changes, worker]
     if: ${{ !cancelled() }}
     runs-on: ski-kvm-musical-linux

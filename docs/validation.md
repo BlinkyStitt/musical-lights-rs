@@ -1617,7 +1617,7 @@ validation. Wait for the completed current-head CI run before merging. Pushes to
 
 Every draft or ready pull request starts the four validation workflows. Change
 selectors skip builds and tests for unaffected applications; they do not skip the workflow.
-Each workflow reports one final check:
+Each pull request workflow reports one final check:
 
 - `Required website checks`
 - `Required firmware checks`
@@ -1629,7 +1629,8 @@ job. A selected job that fails, is canceled or is skipped fails its final check.
 Missing selection outputs also fail. Documentation-only changes still receive
 all four final checks without unrelated builds. Website validation retains the
 complete browser-coverage and artifact-digest barrier before its final check;
-Pages also waits for that final check.
+Pages also waits for that final check. Push and manual runs use distinct final
+check names. GitHub evaluates the required contexts from pull request runs.
 
 The main ruleset requires all four checks from GitHub Actions and an up-to-date
 branch. It requires no reviewer approvals. Administrators retain an explicit
