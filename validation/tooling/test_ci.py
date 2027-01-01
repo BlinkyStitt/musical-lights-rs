@@ -356,6 +356,20 @@ class WebsiteValidationBarrierTests(unittest.TestCase):
                 ):
                     ci.require_website_validation(needs)
 
+    def test_website_workflow_routes_updates_and_releases_to_distinct_events(self):
+        source = (ci.ROOT / ".github/workflows/validate.yml").read_text()
+        trigger = source.split("\non:\n", 1)[1].split("\nconcurrency:", 1)[0]
+        self.assertEqual(
+            [line for line in trigger.splitlines() if not line.strip().startswith("#")],
+            [
+                "  push:",
+                "    branches: ['main']",
+                "  pull_request:",
+                "    types: [opened, synchronize, reopened, ready_for_review]",
+                "  workflow_dispatch:",
+            ],
+        )
+
     def test_workflow_reuses_gpu_acceptance_with_the_other_validators(self):
         source = (ci.ROOT / ".github/workflows/validate.yml").read_text()
 
