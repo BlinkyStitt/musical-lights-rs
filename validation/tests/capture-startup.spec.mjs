@@ -18,12 +18,19 @@ for (const path of ['/', '/advanced/']) for (const action of ['Listening', 'Full
         const silence = context.createConstantSource(); silence.offset.value = 0;
         silence.connect(destination); silence.start();
         window.captureTrack = destination.stream.getAudioTracks()[0];
-        window.captureBurst = () => {
-          const rate = context.sampleRate, pcm = new Float32Array(Math.round(rate * .6));
-          for (let i = 0; i < pcm.length; i++) pcm[i] = .08 * Math.sin(2 * Math.PI * 1000 * i / rate);
-          const buffer = context.createBuffer(1, pcm.length, rate); buffer.copyToChannel(pcm, 0);
-          const source = context.createBufferSource(); source.buffer = buffer;
-          source.connect(destination); source.start();
+        window.startCaptureTone = () => {
+          const tone = context.createOscillator();
+          const gain = context.createGain();
+          tone.frequency.value = 1000;
+          gain.gain.value = .08;
+          tone.connect(gain);
+          gain.connect(destination);
+          tone.start();
+          return () => {
+            tone.stop();
+            tone.disconnect();
+            gain.disconnect();
+          };
         };
         return destination.stream;
       };
@@ -45,7 +52,7 @@ for (const path of ['/', '/advanced/']) for (const action of ['Listening', 'Full
       throw error;
     }
     await expect(page.locator('.audio-card')).toHaveAttribute('data-audio-state', 'playing');
-  await expect(page.locator('.mic-status')).toBeEmpty();
+    await expect(page.locator('.mic-status')).toBeEmpty();
     await expect(page.locator('.audio-card')).toHaveAttribute('data-preview', 'false');
     const targets = () => page.evaluate(() => Math.max(...document.querySelector('#dancinglights').physics.input.slice(0, 24)));
     const renderedRatio = () => page.evaluate(() => {
@@ -61,24 +68,30 @@ for (const path of ['/', '/advanced/']) for (const action of ['Listening', 'Full
     // Silence has a small decorative floor without fabricated audio targets.
     await expect.poll(renderedRatio).toBeGreaterThan(.12);
     await expect.poll(renderedRatio).toBeLessThan(.18);
-    // Keep the generated burst active long enough for the software renderer
-    // to sample its filtered response. Require actual
-    // rendered travel and its ratio in the same frame, beyond the idle floor.
-    const burst = await page.evaluate(() => new Promise(resolve => {
+    // Keep capture active while WebKit delivers audio and the renderer catches up.
+    // Measure rendered travel and its ratio in the same frame.
+    const burst = await page.evaluate(async () => {
       const v = document.querySelector('#dancinglights').physics;
-      const start = performance.now(), peak = { target: 0, rendered: 0, ratio: 0 };
-      const sample = () => {
-        peak.target = Math.max(peak.target, ...v.input.slice(0, 24));
-        const rendered = Math.max(...Array.from({ length: 24 }, (_, i) => v.renderedHeight(i) - v.renderedBaseline));
-        const ratio = rendered / v.renderedTravel;
-        if (ratio > peak.ratio) { peak.rendered = rendered; peak.ratio = ratio; }
-        if ((peak.target > .2 && peak.rendered > .05 && peak.ratio > .2) || performance.now() - start >= 5000) {
-          resolve(peak); return;
-        }
-        requestAnimationFrame(sample);
-      };
-      captureBurst(); sample();
-    }));
+      const deadline = performance.now() + 5000;
+      const peak = { target: 0, rendered: 0, ratio: 0 };
+      const stop = startCaptureTone();
+      try {
+        do {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          peak.target = Math.max(peak.target, ...v.input.slice(0, 24));
+          const rendered = Math.max(...Array.from({ length: 24 }, (_, i) => v.renderedHeight(i) - v.renderedBaseline));
+          const ratio = rendered / v.renderedTravel;
+          if (ratio > peak.ratio) {
+            peak.rendered = rendered;
+            peak.ratio = ratio;
+          }
+          if (peak.target > .2 && peak.rendered > .05 && peak.ratio > .2) break;
+        } while (performance.now() < deadline);
+        return peak;
+      } finally {
+        stop();
+      }
+    });
     expect(burst.target).toBeGreaterThan(.2);
     expect(burst.rendered).toBeGreaterThan(.05);
     expect(burst.ratio).toBeGreaterThan(.2);
