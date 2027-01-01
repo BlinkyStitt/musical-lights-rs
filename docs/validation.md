@@ -243,9 +243,9 @@ Only Pages receives Pages/OIDC permissions; artifact lookup/download uses read
 permissions. See the GitHub
 [artifact deployment workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-Pull requests always run the full website validation, including all browser
-groups, so the repository check can use its exact-commit result. Default-branch
-pushes retain change selection.
+Pull requests run the full website validation, including all browser groups,
+on each update. Only pushes to main trigger the website push workflow. Use
+manual dispatch to validate a branch before opening a pull request.
 
 Independent consumers remain separate: `other-apps.yml` validates terminal,
 Dioxus and standalone WASM; `firmware.yml` validates Feather, STM32, ESP Embassy
