@@ -133,7 +133,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   required:
-    name: Required firmware checks
+    name: >-
+      ${{ github.event_name == 'pull_request' && 'Required firmware checks'
+          || 'Firmware checks (push or manual)' }}
     needs: [changes, firmware-tools, rust, esp]
     if: ${{ !cancelled() }}
     runs-on: ski-kvm-musical-linux

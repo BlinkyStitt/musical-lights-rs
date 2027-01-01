@@ -582,6 +582,27 @@ class RequiredChecksTests(unittest.TestCase):
                 self.assertNotIn("if", keys, "Change selection must run on drafts")
                 self.assertNotIn("needs", keys, "Change selection must be a root")
 
+    def test_required_contexts_belong_to_pull_request_runs(self):
+        required_names = {
+            "validate": "Required website checks",
+            "firmware": "Required firmware checks",
+            "other-apps": "Required other-application checks",
+            "recognition": "Required recognition checks",
+        }
+        for workflow, required in required_names.items():
+            source = (ci.ROOT / ".github/workflows" / f"{workflow}.yml").read_text()
+            with self.subTest(workflow=workflow):
+                name = re.search(
+                    r"  required:\n    name: >-\n"
+                    r"      \$\{\{ github\.event_name == 'pull_request' && '([^']+)'\n"
+                    r"          \|\| '([^']+)' \}\}",
+                    source,
+                )
+                self.assertIsNotNone(name)
+                assert name is not None
+                self.assertEqual(name[1], required)
+                self.assertNotIn(name[2], required_names.values())
+
     def test_success_and_explicitly_unselected_skips_pass(self):
         for group, selector, jobs in self.cases():
             with self.subTest(group=group):
