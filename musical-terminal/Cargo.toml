@@ -20,7 +20,7 @@ flume = "=0.12.0"
 log = { version = "=0.4.35", features = ["std"] }
 resampler = "=0.5.1"
 sonic-rs = "=0.5.8"
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 musical-lights-core = { path = "../musical-lights-core", features = [
     "std",
     "log",

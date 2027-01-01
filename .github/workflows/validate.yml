@@ -626,7 +626,9 @@ jobs:
           include-hidden-files: true
           retention-days: 1
   required:
-    name: Required website checks
+    name: >-
+      ${{ github.event_name == 'pull_request' && 'Required website checks'
+          || 'Website checks (push or manual)' }}
     needs: [plan, validated]
     if: ${{ !cancelled() && needs.plan.outputs.release != 'true' }}
     runs-on: ski-kvm-musical-linux

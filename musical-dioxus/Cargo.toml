@@ -49,3 +49,6 @@ opt-level = 'z'
 lto = true
 codegen-units = 1
 panic = "abort"
+
+[patch.crates-io]
+reqwest = { git = "https://github.com/SatoshiAndKin/reqwest.git", rev = "b20469b7670253f318d238b84852cf36a558d9c1" }
